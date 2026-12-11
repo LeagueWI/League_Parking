@@ -53,7 +53,7 @@ async function listReservations(url, env) {
 async function createReservation(request, env) {
   if (!isSameOriginMutation(request)) return errorJson("The request could not be verified.", 403);
   const body = await readJson(request);
-  if (!body || !isValidSpot(body.spot)) return errorJson("Choose space 18, 19, or 20.");
+  if (!body || !isValidSpot(body.spot)) return errorJson("Choose Space 18, Space 19, Space 20, Parking Level 2 Space 42, or Parking Level 3 Space 44.");
   const spot = Number(body.spot);
   const ownerName = String(body.ownerName || "").trim().replace(/\s+/g, " ");
   if (!ownerName || ownerName.length > 80) return errorJson("Enter your name (80 characters or fewer).");
