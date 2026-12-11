@@ -139,3 +139,18 @@ footer { display: flex; justify-content: space-between; gap: 15px; padding: 0 0 
   .parking-spot { top: 27%; min-height: 27%; padding: 3px; border-width: 1px; border-radius: 5px; gap: 2px; font-size: 12px; }
   .parking-status { font-size: 9px; }
 }
+
+
+/* Separate availability cards for spaces on other parking levels */
+.other-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 760px; margin: 14px auto 0; }
+.level-space-card { padding: 14px; background: #f7f9fa; border: 1px solid var(--line); border-radius: 10px; }
+.level-space-card h3 { margin: 0 0 9px; color: #526972; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.level-space { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 13px; color: var(--ink); background: white; border: 2px solid var(--line); border-radius: 8px; font-size: 13px; font-weight: 750; text-align: left; }
+.level-space.is-available { color: #105e47; border-color: #2f956f; background: #e1f9ea; }
+.level-space.is-reserved { color: #7b2e25; border-color: #ba5442; background: #ffebe6; }
+.level-space:focus-visible { outline: 3px solid #113f79; outline-offset: 3px; }
+.level-space .parking-status { font-size: 11px; }
+.schedule-table { min-width: 980px; }
+@media (max-width: 560px) {
+  .other-levels { grid-template-columns: 1fr; }
+}
