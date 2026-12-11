@@ -1,4 +1,12 @@
-const spots = [18, 19, 20];
+const spots = [18, 19, 20, 42, 44];
+const spotLabels = Object.freeze({
+  18: "Space 18",
+  19: "Space 19",
+  20: "Space 20",
+  42: "Parking Level 2, Space 42",
+  44: "Parking Level 3, Space 44"
+});
+const spotLabel = (spot) => spotLabels[Number(spot)] || "Space " + spot;
 const state = {
   currentMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   reservations: [],
@@ -88,7 +96,7 @@ function renderParkingMap() {
     button.dataset.bookingId = booking?.id || "";
     button.dataset.seriesId = booking?.seriesId || "";
     button.querySelector(".parking-status").textContent = booking ? booking.ownerName : "Available";
-    button.setAttribute("aria-label", "Space " + spot + ": " + (booking ? "reserved by " + booking.ownerName + ". Select to cancel." : "available. Select to reserve."));
+    button.setAttribute("aria-label", spotLabel(spot) + ": " + (booking ? "reserved by " + booking.ownerName + ". Select to cancel." : "available. Select to reserve."));
   }
 }
 
@@ -112,9 +120,9 @@ async function clickMapSpot(event) {
   if (button.dataset.bookingId) {
     const name = button.querySelector(".parking-status").textContent;
     if (button.dataset.seriesId) {
-      const action = window.prompt("Space " + spot + " is reserved by " + name + ". Enter 1 to cancel only " + date + ", or 2 to cancel the entire recurring series. Select Cancel to keep the booking.");
-      if (action === "1") await cancelOne(button.dataset.bookingId);
-      else if (action === "2") await cancelSeries(button.dataset.seriesId);
+      const action = window.prompt(spotLabel(spot) + " is reserved by " + name + ". Enter 1 to cancel only " + date + ", or 2 to cancel the entire recurring series. Select Cancel to keep the booking.");
+      if (action === "1") await cancelOne(button.dataset.bookingId, spot);
+      else if (action === "2") await cancelSeries(button.dataset.seriesId, spot);
     } else {
       await cancelOne(button.dataset.bookingId);
     }
@@ -147,9 +155,9 @@ function renderSchedule(first, last) {
       const ownClass = "";
       let actions = "";
       if (canCancel) {
-        actions += "<button type=\"button\" class=\"cancel-button\" data-cancel-id=\"" + escapeHtml(booking.id) + "\">Cancel date</button>";
+        actions += "<button type=\"button\" class=\"cancel-button\" data-cancel-id=\"" + escapeHtml(booking.id) + "\" data-cancel-spot=\"" + spot + "\">Cancel date</button>";
         if (booking.seriesId) {
-          actions += "<button type=\"button\" class=\"cancel-button\" data-cancel-series=\"" + escapeHtml(booking.seriesId) + "\">Series</button>";
+          actions += "<button type=\"button\" class=\"cancel-button\" data-cancel-series=\"" + escapeHtml(booking.seriesId) + "\" data-cancel-spot=\"" + spot + "\">Series</button>";
         }
       }
       return "<td><div class=\"reservation-chip" + ownClass + "\"><span>" + escapeHtml(booking.ownerName) + "</span><span class=\"booking-actions\">" + actions + "</span></div></td>";
@@ -200,7 +208,7 @@ async function submitBooking(event) {
     const result = await api("/api/reservations", { method: "POST", body: JSON.stringify(payload) });
     form.reset();
     setMode("single");
-    showNotice(result.message + " " + result.saved + (result.saved === 1 ? " date reserved." : " dates reserved."));
+    showNotice(result.message + " " + result.saved + (result.saved === 1 ? " date" : " dates") + " reserved for " + spotLabel(payload.spot) + ".");
     await loadReservations();
   } catch (error) {
     const conflictText = error.data?.conflicts?.length
@@ -213,8 +221,9 @@ async function submitBooking(event) {
   }
 }
 
-async function cancelOne(id) {
-  if (!window.confirm("Cancel this reservation?")) return;
+async function cancelOne(id, spot) {
+  const location = spot === undefined ? "this reservation" : spotLabel(spot);
+  if (!window.confirm("Cancel " + location + " for this date?")) return;
   try {
     await api("/api/reservations/" + encodeURIComponent(id), { method: "DELETE", body: "{}" });
     showNotice("Reservation canceled. The space is available again.");
@@ -224,8 +233,9 @@ async function cancelOne(id) {
   }
 }
 
-async function cancelSeries(id) {
-  if (!window.confirm("Cancel every remaining date in this recurring series?")) return;
+async function cancelSeries(id, spot) {
+  const location = spot === undefined ? "this parking space" : spotLabel(spot);
+  if (!window.confirm("Cancel every remaining date in the recurring series for " + location + "?")) return;
   try {
     const result = await api("/api/series/" + encodeURIComponent(id), { method: "DELETE", body: "{}" });
     showNotice("Recurring series canceled. " + result.count + " dates were released.");
@@ -243,11 +253,11 @@ async function handleDocumentClick(event) {
   }
   const cancel = event.target.closest("[data-cancel-id]");
   if (cancel) {
-    await cancelOne(cancel.dataset.cancelId);
+    await cancelOne(cancel.dataset.cancelId, Number(cancel.dataset.cancelSpot));
     return;
   }
   const series = event.target.closest("[data-cancel-series]");
-  if (series) await cancelSeries(series.dataset.cancelSeries);
+  if (series) await cancelSeries(series.dataset.cancelSeries, Number(series.dataset.cancelSpot));
 }
 
 async function start() {

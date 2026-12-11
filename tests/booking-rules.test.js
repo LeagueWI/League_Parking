@@ -25,10 +25,11 @@ test("rejects invalid recurrence input and date spans over one year", () => {
   assert.throws(() => dateRange("2026-01-01", "2027-01-03", [1]), /up to one year/);
 });
 
-test("allows only the three parking spaces", () => {
-  assert.equal(isValidSpot(18), true);
-  assert.equal(isValidSpot("19"), true);
+test("allows the five parking spaces and rejects unlisted spaces", () => {
+  for (const spot of [18, 19, 20, 42, 44]) assert.equal(isValidSpot(spot), true);
+  assert.equal(isValidSpot("42"), true);
   assert.equal(isValidSpot(21), false);
+  assert.equal(isValidSpot(43), false);
 });
 
 test("uses the office time zone to determine today's date", () => {

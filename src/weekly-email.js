@@ -1,7 +1,7 @@
 // League parking weekly reporting. Never sends until JOTFORM_FORM_ID is configured.
 // Jotform autoresponder must be configured and independently tested.
 const ZONE = "America/Chicago";
-const SPOTS = [18, 19, 20];
+const SPOTS = [18, 19, 20, 42, 44];
 const APP = "https://league-parking.eeagon.workers.dev";
 const iso = (date) => date.toISOString().slice(0, 10);
 function localParts(now) {
@@ -53,10 +53,11 @@ async function createReport(env) {
       '<th scope="row" style="' + cellStyle + 'font-weight:normal;white-space:nowrap;">' +
       htmlEscape(dateLabel(d.date)) + '</th>' + cells + '</tr>';
   }).join("");
+  const capacity = SPOTS.length * days.length;
   const summary = lookup.size === 0
-    ? "No reservations this week. All 15 spaces are available."
-    : lookup.size + " reserved · " + (15 - lookup.size) + " available";
-  const headers = ["Date", ...SPOTS.map(spot => "Space " + spot)].map(label =>
+    ? "No reservations this week. All " + capacity + " spaces are available."
+    : lookup.size + " reserved · " + (capacity - lookup.size) + " available";
+  const headers = ["Date", ...SPOTS.map(spot => spot === 42 ? "Parking Level 2 · Space 42" : spot === 44 ? "Parking Level 3 · Space 44" : "Space " + spot)].map(label =>
     '<th scope="col" style="' + cellStyle + 'background:#173b50;color:#ffffff;font-weight:bold;">' + label + '</th>'
   ).join("");
   return {

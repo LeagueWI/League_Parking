@@ -1,4 +1,4 @@
-export const PARKING_SPOTS = Object.freeze([18, 19, 20]);
+export const PARKING_SPOTS = Object.freeze([18, 19, 20, 42, 44]);
 export const MAX_BOOKING_DAYS = 366;
 
 export function isValidDate(value) {
