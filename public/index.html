@@ -25,7 +25,7 @@
             <h1>Reserve a parking space</h1>
             <p class="intro-copy">Choose a space for a day or set up a weekly schedule. Reservations are shared with the office.</p>
           </div>
-          <div class="availability-note"><span class="status-dot" aria-hidden="true"></span> Spaces 18, 19, and 20 · Full day</div>
+          <div class="availability-note"><span class="status-dot" aria-hidden="true"></span> Spaces 18, 19, and 20 · Level 2: Space 42 · Level 3: Space 44 · Full day</div>
         </section>
 
         <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
@@ -55,6 +55,8 @@
                   <option value="18">Space 18</option>
                   <option value="19">Space 19</option>
                   <option value="20">Space 20</option>
+                  <option value="42">Parking Level 2, Space 42</option>
+                  <option value="44">Parking Level 3, Space 44</option>
                 </select>
               </label>
               <label class="field">
@@ -94,13 +96,27 @@
             <label class="map-date-field">Reservation date <input id="map-date" type="date" aria-label="Date to view parking availability"></label>
           </div>
           <p class="intro-copy map-description">Select an available space to reserve it. Select a reserved space to cancel that date or its recurring series.</p>
-          <div class="parking-layout" aria-label="Parking spaces 20, 19 and 18, left to right; neighboring company stall is not available">
+          <div class="parking-layout" aria-label="Parking spaces 20, 19 and 18, left to right; spaces 42 and 44 are shown separately by level; neighboring company stall is not available">
             <img src="/parking-layout.jpg" alt="Overhead view of parking stalls. The other company's stall is at far left, then spaces 20, 19 and 18 from left to right.">
             <button type="button" class="parking-spot parking-20" data-map-spot="20" aria-label="Space 20">20<span class="parking-status">Loading</span></button>
             <button type="button" class="parking-spot parking-19" data-map-spot="19" aria-label="Space 19">19<span class="parking-status">Loading</span></button>
             <button type="button" class="parking-spot parking-18" data-map-spot="18" aria-label="Space 18">18<span class="parking-status">Loading</span></button>
           </div>
-          <p class="map-note">The stall labeled “Other Company Stall” is not available for League reservations.</p>
+          <div class="other-levels" aria-label="Additional parking spaces on other levels">
+            <div class="level-space-card">
+              <h3>Parking Level 2</h3>
+              <button type="button" class="level-space" data-map-spot="42" aria-label="Parking Level 2, Space 42">
+                <span class="level-space-name">Space 42</span><span class="parking-status">Loading</span>
+              </button>
+            </div>
+            <div class="level-space-card">
+              <h3>Parking Level 3</h3>
+              <button type="button" class="level-space" data-map-spot="44" aria-label="Parking Level 3, Space 44">
+                <span class="level-space-name">Space 44</span><span class="parking-status">Loading</span>
+              </button>
+            </div>
+          </div>
+          <p class="map-note">The map above shows spaces 18, 19, and 20. Spaces 42 and 44 are shown below with their parking levels. The stall labeled “Other Company Stall” is not available for League reservations.</p>
         </section>
 
         <div class="view-switch"><button type="button" id="month-toggle" class="secondary-button" aria-expanded="false" aria-controls="month-section">Show full monthly schedule</button></div>
@@ -120,7 +136,7 @@
           <div class="schedule-wrap">
             <table class="schedule-table">
               <thead>
-                <tr><th scope="col">Date</th><th scope="col">Space 18</th><th scope="col">Space 19</th><th scope="col">Space 20</th></tr>
+                <tr><th scope="col">Date</th><th scope="col">Space 18</th><th scope="col">Space 19</th><th scope="col">Space 20</th><th scope="col">Parking Level 2<br>Space 42</th><th scope="col">Parking Level 3<br>Space 44</th></tr>
               </thead>
               <tbody id="schedule-body"></tbody>
             </table>
