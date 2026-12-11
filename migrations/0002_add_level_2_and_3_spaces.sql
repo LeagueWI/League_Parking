@@ -21,12 +21,12 @@ CREATE TABLE reservations_new (
   UNIQUE (spot, booking_date)
 );
 
-INSERT INTO recurring_series_new (id, owner_email, owner_name, spot, starts_on, ends_on, weekdays, created_at)
-SELECT id, owner_email, owner_name, spot, starts_on, ends_on, weekdays, created_at
+INSERT INTO recurring_series_new (id, owner_email, owner_name, spot, starts_on, ends_on, weekdays)
+SELECT id, owner_email, owner_name, spot, starts_on, ends_on, weekdays
 FROM recurring_series;
 
-INSERT INTO reservations_new (id, series_id, spot, booking_date, owner_email, owner_name, created_at)
-SELECT id, series_id, spot, booking_date, owner_email, owner_name, created_at
+INSERT INTO reservations_new (id, series_id, spot, booking_date, owner_email, owner_name)
+SELECT id, series_id, spot, booking_date, owner_email, owner_name
 FROM reservations;
 
 DROP TABLE reservations;
