@@ -23,7 +23,7 @@
           <div>
             <p class="eyebrow">MADISON OFFICE</p>
             <h1>Reserve a parking space</h1>
-            <p class="intro-copy">Choose a space for a day or set up a weekly schedule. Reservations are shared with the office.</p>
+            <p class="intro-copy">Choose a space for a day or set up a weekly schedule. Enter your work email to receive notices about your reservation.</p>
           </div>
           <div class="availability-note"><span class="status-dot" aria-hidden="true"></span> Spaces 18, 19, and 20 · Level 2: Space 42 · Level 3: Space 44 · Full day</div>
         </section>
@@ -36,7 +36,7 @@
               <p class="eyebrow">NEW RESERVATION</p>
               <h2 id="booking-heading">Book a space</h2>
             </div>
-            <span class="step-label">Enter your name to show who reserved the space</span>
+            <span class="step-label">Your name appears on the shared schedule.</span>
           </div>
           <form id="booking-form">
             <div class="booking-mode" role="group" aria-label="Reservation frequency">
@@ -48,6 +48,11 @@
               <label class="field">
                 <span>Your name</span>
                 <input id="owner-name" name="ownerName" autocomplete="name" maxlength="80" required placeholder="Name shown on the schedule">
+              </label>
+              <label class="field">
+                <span>Your work email</span>
+                <input id="owner-email" name="ownerEmail" type="email" autocomplete="email" maxlength="254" required placeholder="name@lwm-info.org">
+                <small class="field-hint">Use your @lwm-info.org or @lwmmi.org address.</small>
               </label>
               <label class="field">
                 <span>Space</span>
@@ -146,7 +151,7 @@
 
       </main>
 
-      <footer><span>Office parking reservations</span><span>No email notifications are sent.</span></footer>
+      <footer><span>Office parking reservations</span><span id="email-status" aria-live="polite">Checking email status…</span></footer>
     </div>
   </body>
 </html>
