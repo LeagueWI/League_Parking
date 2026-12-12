@@ -198,6 +198,7 @@ async function submitBooking(event) {
     : null;
   const payload = {
     ownerName: el("owner-name").value,
+    ownerEmail: el("owner-email").value,
     spot: Number(el("spot").value),
     startDate: el("start-date").value,
     endDate: state.mode === "weekly" ? el("end-date").value : el("start-date").value,
@@ -208,7 +209,12 @@ async function submitBooking(event) {
     const result = await api("/api/reservations", { method: "POST", body: JSON.stringify(payload) });
     form.reset();
     setMode("single");
-    showNotice(result.message + " " + result.saved + (result.saved === 1 ? " date" : " dates") + " reserved for " + spotLabel(payload.spot) + ".");
+    const emailMessage = result.emailNoticeSubmitted
+      ? " A confirmation email is on its way to " + payload.ownerEmail + "."
+      : result.emailNoticeFailed
+        ? " Your reservation is saved, but the confirmation email could not be submitted. Please contact the office."
+        : "";
+    showNotice(result.message + " " + result.saved + (result.saved === 1 ? " date" : " dates") + " reserved for " + spotLabel(payload.spot) + "." + emailMessage);
     await loadReservations();
   } catch (error) {
     const conflictText = error.data?.conflicts?.length
@@ -225,8 +231,13 @@ async function cancelOne(id, spot) {
   const location = spot === undefined ? "this reservation" : spotLabel(spot);
   if (!window.confirm("Cancel " + location + " for this date?")) return;
   try {
-    await api("/api/reservations/" + encodeURIComponent(id), { method: "DELETE", body: "{}" });
-    showNotice("Reservation canceled. The space is available again.");
+    const result = await api("/api/reservations/" + encodeURIComponent(id), { method: "DELETE", body: "{}" });
+    const emailMessage = result.emailNoticeSubmitted
+      ? " A cancellation notice is on its way to the reservation owner."
+      : result.emailNoticeFailed
+        ? " The space is available again, but the cancellation email could not be submitted. Please contact the office."
+        : "";
+    showNotice("Reservation canceled. The space is available again." + emailMessage);
     await loadReservations();
   } catch (error) {
     showNotice(error.message, true);
@@ -238,7 +249,12 @@ async function cancelSeries(id, spot) {
   if (!window.confirm("Cancel every remaining date in the recurring series for " + location + "?")) return;
   try {
     const result = await api("/api/series/" + encodeURIComponent(id), { method: "DELETE", body: "{}" });
-    showNotice("Recurring series canceled. " + result.count + " dates were released.");
+    const emailMessage = result.emailNoticeSubmitted
+      ? " A cancellation notice is on its way to the reservation owner."
+      : result.emailNoticeFailed
+        ? " The dates are released, but the cancellation email could not be submitted. Please contact the office."
+        : "";
+    showNotice("Recurring series canceled. " + result.count + " dates were released." + emailMessage);
     await loadReservations();
   } catch (error) {
     showNotice(error.message, true);
@@ -262,6 +278,10 @@ async function handleDocumentClick(event) {
 
 async function start() {
   try {
+    const session = await api("/api/session");
+    el("email-status").textContent = session.emailNotificationsEnabled
+      ? "Email notifications are on."
+      : "Email notifications are off during testing. The weekly staff update has not started.";
     const today = toIsoDate(new Date());
     el("start-date").min = today;
     el("end-date").min = today;
