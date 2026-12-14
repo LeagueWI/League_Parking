@@ -15,10 +15,15 @@ database_name = "parking-reservations"
 database_id = "c6a37e61-a0bc-4b4a-8fb1-430a810853f2"
 migrations_dir = "migrations"
 
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["parking@leaguewiapps.com"]
+
 [vars]
 STAFF_EMAIL_DOMAIN = "lwm-info.org"
 APP_TIME_ZONE = "America/Chicago"
 PARKING_EMAIL_ENABLED = "false"
+PARKING_WEEKLY_EMAIL_ENABLED = "false"
 
 # Configure these in the Cloudflare Worker dashboard, not in this file.
 # ACCESS_TEAM_DOMAIN, ACCESS_AUD, ADMIN_EMAILS

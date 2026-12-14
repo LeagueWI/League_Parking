@@ -1,132 +1,244 @@
-// League parking weekly reporting. Never sends until JOTFORM_FORM_ID is configured.
-// Jotform autoresponder must be configured and independently tested.
+// Parking reservation email dispatch through Cloudflare Email Sending.
+// Individual and weekly production delivery are separately gated.
 const ZONE = "America/Chicago";
 const SPOTS = [18, 19, 20, 42, 44];
-const APP = "https://league-parking.eeagon.workers.dev";
+const APP = "https://lwm-parking-reservations.eeagon.workers.dev";
+
 const iso = (date) => date.toISOString().slice(0, 10);
+
 function localParts(now) {
   return Object.fromEntries(new Intl.DateTimeFormat("en-US", {
     timeZone: ZONE, weekday: "short", year: "numeric", month: "2-digit",
     day: "2-digit", hour: "2-digit", hourCycle: "h23"
-  }).formatToParts(now).map(p => [p.type, p.value]));
+  }).formatToParts(now).map((part) => [part.type, part.value]));
 }
+
 function nextWorkWeek(now = new Date()) {
-  const p = localParts(now);
-  const day = new Date(Date.UTC(+p.year, +p.month - 1, +p.day));
-  const offset = (8 - day.getUTCDay()) % 7 || 7;
-  day.setUTCDate(day.getUTCDate() + offset);
-  return Array.from({ length: 5 }, (_, i) => {
-    const d = new Date(day);
-    d.setUTCDate(day.getUTCDate() + i);
-    return { date: iso(d), day: ["Monday","Tuesday","Wednesday","Thursday","Friday"][i] };
+  const parts = localParts(now);
+  const first = new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day));
+  const offset = (8 - first.getUTCDay()) % 7 || 7;
+  first.setUTCDate(first.getUTCDate() + offset);
+  return Array.from({ length: 5 }, (_, index) => {
+    const date = new Date(first);
+    date.setUTCDate(first.getUTCDate() + index);
+    return {
+      date: iso(date),
+      day: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][index]
+    };
   });
 }
-function htmlEscape(v) {
-  return String(v).replace(/[&<>"']/g, c => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-  })[c]);
+
+function htmlEscape(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
 }
-async function createReport(env) {
-  const days = nextWorkWeek();
-  const start = days[0].date, end = days[4].date;
-  const data = await env.DB.prepare(
-    "SELECT booking_date AS date, spot, owner_name AS name FROM reservations WHERE booking_date BETWEEN ? AND ? ORDER BY booking_date, spot"
+
+function dateLabel(value) {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric"
+  }).format(new Date(value + "T00:00:00Z"));
+}
+
+function spotLabel(spot) {
+  const number = Number(spot);
+  const level = number === 44 ? "P3" : "P2";
+  return level + " · Space " + number;
+}
+
+const LOCATION_KEY = "P2 is Parking Level 2. P3 is Parking Level 3, one level below P2.";
+
+async function createReport(env, now = new Date()) {
+  const days = nextWorkWeek(now);
+  const start = days[0].date;
+  const end = days[4].date;
+  const result = await env.DB.prepare(
+    "SELECT booking_date AS date, spot, owner_name AS name FROM reservations " +
+    "WHERE booking_date BETWEEN ? AND ? ORDER BY booking_date, spot"
   ).bind(start, end).all();
+
   const lookup = new Map();
-  for (const r of data.results || []) {
-    const key = r.date + "/" + r.spot;
+  for (const reservation of result.results || []) {
+    const key = reservation.date + "/" + reservation.spot;
     if (lookup.has(key)) throw new Error("Duplicate parking reservation: " + key);
-    lookup.set(key, r.name || "Reserved");
+    lookup.set(key, reservation.name || "Reserved");
   }
-  const dateLabel = (value) => {
-    const months = ["Jan.", "Feb.", "Mar.", "Apr.", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."];
-    return months[Number(value.slice(5, 7)) - 1] + " " + Number(value.slice(8, 10));
-  };
+
   const cellStyle = "padding:12px 10px;border:1px solid #dce5e8;text-align:left;vertical-align:top;";
-  const rows = days.map((d, i) => {
-    const cells = SPOTS.map(spot => {
-      const name = lookup.get(d.date + "/" + spot);
-      return '<td style="' + cellStyle + (name ? 'color:#233845;' : 'color:#386657;') + '">' +
-        htmlEscape(name || "Available") + '</td>';
+  const rows = days.map((day, index) => {
+    const cells = SPOTS.map((spot) => {
+      const name = lookup.get(day.date + "/" + spot);
+      return "<td style=\"" + cellStyle + (name ? "color:#233845;" : "color:#386657;") + "\">" +
+        htmlEscape(name || "Available") + "</td>";
     }).join("");
-    return '<tr style="background:' + (i % 2 ? '#f3f7f6' : '#ffffff') + ';">' +
-      '<th scope="row" style="' + cellStyle + 'font-weight:normal;white-space:nowrap;">' +
-      htmlEscape(dateLabel(d.date)) + '</th>' + cells + '</tr>';
+    return "<tr style=\"background:" + (index % 2 ? "#f3f7f6" : "#ffffff") + ";\">" +
+      "<th scope=\"row\" style=\"" + cellStyle + "font-weight:normal;white-space:nowrap;\">" +
+      htmlEscape(day.day + ", " + dateLabel(day.date)) + "</th>" + cells + "</tr>";
   }).join("");
+
   const capacity = SPOTS.length * days.length;
   const summary = lookup.size === 0
     ? "No reservations this week. All " + capacity + " spaces are available."
     : lookup.size + " reserved · " + (capacity - lookup.size) + " available";
-  const headers = ["Date", ...SPOTS.map(spot => spot === 42 ? "Parking Level 2 · Space 42" : spot === 44 ? "Parking Level 3 · Space 44" : "Space " + spot)].map(label =>
-    '<th scope="col" style="' + cellStyle + 'background:#173b50;color:#ffffff;font-weight:bold;">' + label + '</th>'
+  const headers = ["Date", ...SPOTS.map(spotLabel)].map((label) =>
+    "<th scope=\"col\" style=\"" + cellStyle + "background:#173b50;color:#ffffff;font-weight:bold;\">" +
+    htmlEscape(label) + "</th>"
   ).join("");
+
   return {
-    start, end, total: lookup.size,
-    weekLabel: dateLabel(start) + "–" + dateLabel(end) + ", " + end.slice(0, 4),
-    subject: "Week of " + Number(start.slice(5, 7)) + "/" + Number(start.slice(8, 10)) + ": League Parking Details",
-    message: '<div style="white-space:normal;font-family:Arial,Helvetica,sans-serif;color:#233845;">' +
-      '<p style="margin:0 0 16px;font-size:15px;"><strong>' + htmlEscape(summary) + '</strong></p>' +
-      '<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.4;">' +
-      '<thead><tr>' + headers + '</tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<p style="margin:14px 0 0;font-size:12px;color:#687783;">Full-day reservations. Availability may change; check the parking app for the latest schedule.</p></div>'
+    start,
+    end,
+    total: lookup.size,
+    label: dateLabel(start) + " – " + dateLabel(end),
+    text: summary + "\n\n" + days.map(day => dateLabel(day.date) + ": " + SPOTS.map(spot => spotLabel(spot) + ": " + (lookup.get(day.date + "/" + spot) || "Available")).join("; ")).join("\n") + "\n\nFull-day reservations. Availability may change.",
+    subject: "Week of " + Number(start.slice(5, 7)) + "/" + Number(start.slice(8, 10)) +
+      ": League Parking Details",
+    message: "<div style=\"font-family:Arial,Helvetica,sans-serif;color:#233845;\">" +
+      "<p style=\"margin:0 0 16px;font-size:15px;\"><strong>" + htmlEscape(summary) + "</strong></p>" +
+      "<table cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;font-size:14px;line-height:1.4;\">" +
+      "<thead><tr>" + headers + "</tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<p style=\"margin:14px 0 0;font-size:12px;color:#687783;\">" +
+      "Full-day reservations. " + LOCATION_KEY + " Availability may change; check the parking app for the latest schedule.</p></div>"
   };
 }
-async function jotformQuestions(env) {
-  const url = new URL("https://api.jotform.com/form/" + encodeURIComponent(env.JOTFORM_FORM_ID) + "/questions");
-  url.searchParams.set("apiKey", env.JOTFORM_API_KEY);
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("Jotform question lookup failed: " + response.status);
-  const body = await response.json();
-  const questions = Object.values(body.content || {});
-  const map = Object.fromEntries(questions.filter(q => q.name && q.qid).map(q => [q.name, q.qid]));
-  for (const n of ["recipientEmail","reportingWeek","emailSubject","emailMessage"]) {
-    if (!map[n]) throw new Error("Jotform dispatcher missing field " + n);
-  }
-  return map;
+
+export function buildReservationNotice(type, details) {
+  const dates = details.dates || [];
+  const recurring = dates.length > 1;
+  const stateText = type === "confirmation" ? "confirmed" : "canceled";
+  const label = type === "confirmation" ? "Reservation confirmation" : "Cancellation notice";
+  const subject = type === "confirmation"
+    ? (recurring ? "Recurring parking reservation confirmed" : "Parking reservation confirmed")
+    : (recurring ? "Recurring parking reservation canceled" : "Parking reservation canceled");
+  const dayNames = [...new Set(dates.map((date) =>
+    new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" })
+      .format(new Date(date + "T00:00:00Z"))
+  ))];
+  const first = dates.length ? dateLabel(dates[0]) : "";
+  const last = dates.length ? dateLabel(dates[dates.length - 1]) : "";
+  const countLine = recurring
+    ? "<p>" + dates.length + " full-day dates are included, between " + htmlEscape(first) +
+      " and " + htmlEscape(last) + ". Repeat days: " + htmlEscape(dayNames.join(", ")) + ".</p>"
+    : "<p>Date: " + htmlEscape(first) + " (full day).</p>";
+  const greeting = details.ownerName ? "<p>Hello " + htmlEscape(details.ownerName) + ",</p>" : "";
+  const verb = type === "confirmation" ? "is " + stateText : "has been " + stateText;
+
+  return {
+    label,
+    text: (details.ownerName ? "Hello " + details.ownerName + ",\n\n" : "") + "Your parking reservation " + verb + ".\n" + spotLabel(details.spot) + "\n" + dates.map(dateLabel).join("\n") + "\nFull-day reservations.",
+    subject: subject + ": " + spotLabel(details.spot),
+    message: "<div style=\"font-family:Arial,Helvetica,sans-serif;color:#233845;line-height:1.5;\">" +
+      greeting + "<p>Your parking reservation " + verb + ".</p>" +
+      "<p><strong>" + htmlEscape(spotLabel(details.spot)) + "</strong></p>" +
+      countLine +
+      "<p style=\"font-size:12px;color:#687783;\">" + LOCATION_KEY + "</p>" +
+      "<p>View the current schedule or manage reservations in the parking app.</p></div>"
+  };
 }
+
+const SENDER = "parking@leaguewiapps.com";
+const TEST_RECIPIENT = "eeagon@lwm-info.org";
+const WEEKLY_RECIPIENT = "leaguesquared@lwm-info.org";
+
+function staffRecipient(recipient, env) {
+  const value = String(recipient || "").trim().toLowerCase();
+  const domain = value.split("@")[1];
+  return value.length <= 254 &&
+    /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(value) &&
+    [String(env.STAFF_EMAIL_DOMAIN || "lwm-info.org").trim().toLowerCase(), "lwmmi.org"].includes(domain);
+}
+
 async function submitDispatcher(env, recipient, report) {
-  if (!env.JOTFORM_API_KEY || !env.JOTFORM_FORM_ID) throw new Error("Jotform dispatcher is not configured.");
-  const q = await jotformQuestions(env);
-  const fields = {
-    recipientEmail: recipient,
-    reportingWeek: report.weekLabel,
-    emailSubject: report.subject,
-    emailMessage: report.message
-  };
-  const body = new URLSearchParams();
-  for (const [name, value] of Object.entries(fields)) body.set("q" + q[name] + "_" + name, String(value));
-  body.set("formID", String(env.JOTFORM_FORM_ID));
-  body.set("simple_spc", env.JOTFORM_FORM_ID + "-" + env.JOTFORM_FORM_ID);
-  body.set("website", "");
-  const response = await fetch("https://submit.jotform.com/submit/" + encodeURIComponent(env.JOTFORM_FORM_ID) + "/", {
-    method:"POST",headers:{"content-type":"application/x-www-form-urlencoded;charset=UTF-8"},
-    body,redirect:"manual"
+  if (!staffRecipient(recipient, env)) throw new Error("Invalid staff email recipient.");
+  if (typeof env.EMAIL?.send !== "function") throw new Error("Cloudflare EMAIL binding is not configured.");
+  const result = await env.EMAIL.send({
+    from: { email: SENDER, name: "League Parking" },
+    to: recipient,
+    subject: report.subject,
+    html: report.message + '<p><a href="' + APP + '">Open parking reservations</a></p>',
+    text: report.text + "\n\nOpen parking reservations: " + APP
   });
-  if (response.status < 200 || response.status >= 400) throw new Error("Jotform submission failed: " + response.status);
-  return response.status;
+  if (!result?.messageId) throw new Error("Cloudflare did not return a message ID.");
+  return result.messageId;
 }
-export async function sendParkingEmail(env, test = false) {
-  const report = await createReport(env);
-  const to = test ? "eeagon@lwm-info.org" : "leaguesquared@lwm-info.org";
-  const status = await submitDispatcher(env, to, report);
-  return { submitted: true, deliveryConfirmed: false, status, to, ...report };
+
+export async function sendReservationNotice(env, recipient, details) {
+  if (env.PARKING_EMAIL_ENABLED !== "true") return { submitted: false, disabled: true };
+  if (!recipient || String(recipient).endsWith("@parking.invalid")) {
+    return { submitted: false, skipped: true };
+  }
+  const report = buildReservationNotice(details.type, details);
+  const messageId = await submitDispatcher(env, recipient, report);
+  return { submitted: true, deliveryConfirmed: false, messageId };
 }
+
+function testNotice(type, report) {
+  if (type === "weekly") {
+    return {
+      label: "TEST · " + report.label,
+      subject: "TEST: " + report.subject,
+      message: "<p><strong>This is a test message. The staff distribution list will not receive it.</strong></p>" +
+        report.message,
+      text: "TEST: The staff distribution list will not receive this message.\n\n" + report.text
+    };
+  }
+  const date = nextWorkWeek()[0].date;
+  const details = {
+    ownerName: "Parking Reservation Test",
+    spot: 42,
+    dates: [date],
+    type
+  };
+  const notice = buildReservationNotice(type, details);
+  return {
+    label: "TEST · " + notice.label,
+    subject: "TEST: " + notice.subject,
+    message: "<p><strong>This is a test message. No reservation was created or changed.</strong></p>" +
+      notice.message,
+    text: "TEST: No reservation was created or changed.\n\n" + notice.text
+  };
+}
+
+export async function sendParkingEmail(env, type = "weekly") {
+  if (!["weekly", "confirmation", "cancellation"].includes(type)) {
+    throw new Error("Choose weekly, confirmation, or cancellation for the test email.");
+  }
+  const recipient = TEST_RECIPIENT;
+  const report = type === "weekly" ? await createReport(env) : null;
+  const test = testNotice(type, report);
+  const messageId = await submitDispatcher(env, recipient, test);
+  return {
+    submitted: true,
+    deliveryConfirmed: false,
+    messageId,
+    to: recipient,
+    type,
+    subject: test.subject,
+    label: test.label
+  };
+}
+
 export async function scheduledParkingEmail(controller, env) {
-  const p = localParts(new Date(controller.scheduledTime));
-  if (p.weekday !== "Sun" || Number(p.hour) !== 18) return;
-  // Off by default. Enable only after an actual delivery test succeeds.
-  if (env.PARKING_EMAIL_ENABLED !== "true") return;
-  const report = await createReport(env);
-  // Prevent repeated attempts in the same reporting week.
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS weekly_email_log (week_start TEXT PRIMARY KEY, created_at TEXT NOT NULL)").run();
+  const parts = localParts(new Date(controller.scheduledTime));
+  if (parts.weekday !== "Sun" || Number(parts.hour) !== 18) return;
+  // Do not broadcast until all three test messages have been reviewed.
+  if (env.PARKING_WEEKLY_EMAIL_ENABLED !== "true") return;
+
+  const report = await createReport(env, new Date(controller.scheduledTime));
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS weekly_email_log " +
+    "(week_start TEXT PRIMARY KEY, created_at TEXT NOT NULL)"
+  ).run();
   const claim = await env.DB.prepare(
     "INSERT OR IGNORE INTO weekly_email_log (week_start, created_at) VALUES (?, ?)"
   ).bind(report.start, new Date().toISOString()).run();
   if (!claim.meta?.changes) return;
+
   try {
-    await submitDispatcher(env, "leaguesquared@lwm-info.org", report);
-  } catch (e) {
-    await env.DB.prepare("DELETE FROM weekly_email_log WHERE week_start = ?").bind(report.start).run();
-    throw e;
+    await submitDispatcher(env, WEEKLY_RECIPIENT, report);
+  } catch (error) {
+    await env.DB.prepare("DELETE FROM weekly_email_log WHERE week_start = ?")
+      .bind(report.start).run();
+    throw error;
   }
 }
