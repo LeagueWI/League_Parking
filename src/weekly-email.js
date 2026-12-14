@@ -138,6 +138,7 @@ export function buildReservationNotice(type, details) {
 
 const SENDER = "parking@leaguewiapps.com";
 const TEST_RECIPIENT = "eeagon@lwm-info.org";
+const ALTERNATE_TEST_RECIPIENT = "eagonfamilypost@gmail.com";
 const WEEKLY_RECIPIENT = "leaguesquared@lwm-info.org";
 
 function staffRecipient(recipient, env) {
@@ -148,8 +149,11 @@ function staffRecipient(recipient, env) {
     [String(env.STAFF_EMAIL_DOMAIN || "lwm-info.org").trim().toLowerCase(), "lwmmi.org"].includes(domain);
 }
 
-async function submitDispatcher(env, recipient, report) {
-  if (!staffRecipient(recipient, env)) throw new Error("Invalid staff email recipient.");
+async function submitDispatcher(env, recipient, report, allowTestRecipient = false) {
+  const allowed = allowTestRecipient
+    ? [TEST_RECIPIENT, ALTERNATE_TEST_RECIPIENT].includes(String(recipient || "").trim().toLowerCase())
+    : staffRecipient(recipient, env);
+  if (!allowed) throw new Error(allowTestRecipient ? "Invalid test email recipient." : "Invalid staff email recipient.");
   if (typeof env.EMAIL?.send !== "function") throw new Error("Cloudflare EMAIL binding is not configured.");
   const result = await env.EMAIL.send({
     from: { email: SENDER, name: "League Parking" },
@@ -199,14 +203,14 @@ function testNotice(type, report) {
   };
 }
 
-export async function sendParkingEmail(env, type = "weekly") {
+export async function sendParkingEmail(env, type = "weekly", recipientOverride = TEST_RECIPIENT) {
   if (!["weekly", "confirmation", "cancellation"].includes(type)) {
     throw new Error("Choose weekly, confirmation, or cancellation for the test email.");
   }
-  const recipient = TEST_RECIPIENT;
+  const recipient = String(recipientOverride || TEST_RECIPIENT).trim().toLowerCase();
   const report = type === "weekly" ? await createReport(env) : null;
   const test = testNotice(type, report);
-  const messageId = await submitDispatcher(env, recipient, test);
+  const messageId = await submitDispatcher(env, recipient, test, true);
   return {
     submitted: true,
     deliveryConfirmed: false,
