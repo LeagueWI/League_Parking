@@ -212,7 +212,7 @@ async function submitBooking(event) {
     const emailMessage = result.emailNoticeSubmitted
       ? " A confirmation email is on its way to " + payload.ownerEmail + "."
       : result.emailNoticeFailed
-        ? " Your reservation is saved, but the confirmation email could not be submitted. Please contact the office."
+        ? " Your reservation is saved, but the confirmation email could not be sent. Please contact the office."
         : "";
     showNotice(result.message + " " + result.saved + (result.saved === 1 ? " date" : " dates") + " reserved for " + spotLabel(payload.spot) + "." + emailMessage);
     await loadReservations();
@@ -235,7 +235,7 @@ async function cancelOne(id, spot) {
     const emailMessage = result.emailNoticeSubmitted
       ? " A cancellation notice is on its way to the reservation owner."
       : result.emailNoticeFailed
-        ? " The space is available again, but the cancellation email could not be submitted. Please contact the office."
+        ? " The space is available again, but the cancellation email could not be sent. Please contact the office."
         : "";
     showNotice("Reservation canceled. The space is available again." + emailMessage);
     await loadReservations();
@@ -252,7 +252,7 @@ async function cancelSeries(id, spot) {
     const emailMessage = result.emailNoticeSubmitted
       ? " A cancellation notice is on its way to the reservation owner."
       : result.emailNoticeFailed
-        ? " The dates are released, but the cancellation email could not be submitted. Please contact the office."
+        ? " The dates are released, but the cancellation email could not be sent. Please contact the office."
         : "";
     showNotice("Recurring series canceled. " + result.count + " dates were released." + emailMessage);
     await loadReservations();
@@ -280,8 +280,8 @@ async function start() {
   try {
     const session = await api("/api/session");
     el("email-status").textContent = session.emailNotificationsEnabled
-      ? "Email notifications are on."
-      : "Email notifications are off during testing. The weekly staff update has not started.";
+      ? "Individual email notifications are on."
+      : "Individual email notifications are off during testing.";
     const today = toIsoDate(new Date());
     el("start-date").min = today;
     el("end-date").min = today;
