@@ -1,6 +1,6 @@
 # Office Parking Reservations
 
-A small office reservation app for five parking spaces: **P2 · Spaces 18, 19, 20, and 42** and **P3 · Space 44**. P2 means Parking Level 2; P3 means Parking Level 3, one level below P2. Staff can reserve one full day, create weekly recurring reservations through a chosen end date, cancel one occurrence, or cancel the remaining dates in a series. The app collects a work email for reservation confirmations and cancellation notices. Weekly staff updates remain off until the message tests are approved.
+A small office reservation app for five parking spaces: **P2 · Spaces 18, 19, 20, and 42** and **P3 · Space 44**. P2 means Parking Level 2; P3 means Parking Level 3, one level below P2. Staff can reserve one full day, create weekly recurring reservations through a chosen end date, cancel one occurrence, or cancel the remaining dates in a series. The app accepts any valid email address for reservation confirmations and cancellation notices. The weekly staff update remains off until testing is complete and approved.
 
 ## How it works
 
@@ -38,9 +38,9 @@ The application uses a Cloudflare Worker and D1. Authentication is not required.
 3. Apply migrations to the remote database with `npm run db:migrate:remote` from an authenticated Wrangler environment, or apply the complete SQL migration in the D1 dashboard before use.
 4. The production Worker is `lwm-parking-reservations` at `https://lwm-parking-reservations.eeagon.workers.dev/`. Workers Builds is connected to `LeagueWI/League_Parking` on `main`, with root directory `/` and deploy command `npx wrangler deploy`. This keeps the established application URL and avoids deploying to the separate `league-parking` Worker. Cloudflare Access protection should be **off** as requested.
 5. Verify that D1 binding `DB` references `parking-reservations`.
-6. Keep `PARKING_EMAIL_ENABLED` set to `false` while reviewing test messages. Keep `PARKING_WEEKLY_EMAIL_ENABLED` set to `false` too. The bearer-token-protected `/api/internal/test-parking-email` route accepts `weekly`, `confirmation`, or `cancellation` and sends a test only to Emily Eagon. It does not create or cancel a reservation.
-7. Ensure Email Sending is enabled for `leaguewiapps.com` in the same Cloudflare account. The `EMAIL` binding in `wrangler.toml` uses the sender `parking@leaguewiapps.com`. Set `PARKING_EMAIL_TEST_TOKEN` as a Worker secret (never commit it). Deploy, then POST each of `{"type":"confirmation"}`, `{"type":"cancellation"}`, and `{"type":"weekly"}` as JSON to `/api/internal/test-parking-email` with `Authorization: Bearer <secret>`. Confirm each returned message ID and inbox receipt. These tests do not modify reservations or send to staff.
-8. After reviewing the individual test messages, enable `PARKING_EMAIL_ENABLED` for individual notices. Only after all three tests are approved, enable `PARKING_WEEKLY_EMAIL_ENABLED` for the Sunday 6 PM Central report to `leaguesquared@lwm-info.org`. Verify that this address distributes to staff and accepts external senders before enabling it.
+6. In the Worker's production variables, set `PARKING_EMAIL_ENABLED` to `true` for individual confirmations and cancellation notices. Keep `PARKING_WEEKLY_EMAIL_ENABLED` set to `false` until the weekly staff update is separately approved.
+7. Cloudflare Email Sending is configured for `leaguewiapps.com`. The `EMAIL` binding uses `parking@leaguewiapps.com` as the sender. Ordinary bookings and cancellations send through this binding; they do not require a test secret. The internal test endpoint is separate from normal reservation emails.
+8. The weekly staff update is scheduled for Sunday at 6 PM Central and goes to `leaguesquared@lwm-info.org` when its flag is enabled.
 
 **Public access warning:** Anyone who knows or discovers the URL can view the schedule, submit bookings, and cancel any booking. A URL is not an access control.
 
@@ -50,6 +50,6 @@ The application uses a Cloudflare Worker and D1. Authentication is not required.
 - A one-time reservation can be made for today or a future date.
 - A recurring series can include multiple weekdays and must have an end date no more than one year after its start.
 - Each date in a series is an individual active reservation. Staff can cancel one date without canceling the rest.
-- The schedule shows the name supplied for each reservation. A work email is stored for notices and is never returned by the public schedule API.
-- Email delivery is handled through Cloudflare Email Sending. Cloudflare message IDs confirm acceptance, not inbox receipt. Existing reservations without a work email cannot receive individual cancellation notices. The public booking page does not verify the identity of the email address entered, so production notices should remain disabled until abuse controls are reviewed.
+- The schedule shows the name supplied for each reservation. The email address entered is stored for notice delivery and is never returned by the public schedule API.
+- Email delivery is handled through Cloudflare Email Sending. Cloudflare message IDs confirm acceptance, not inbox receipt. Existing reservations without an email address cannot receive individual cancellation notices. The app does not verify ownership of entered email addresses.
 - No reservation records, credentials, or API keys belong in GitHub.

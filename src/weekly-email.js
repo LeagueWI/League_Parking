@@ -140,20 +140,31 @@ const SENDER = "parking@leaguewiapps.com";
 const TEST_RECIPIENT = "eeagon@lwm-info.org";
 const WEEKLY_RECIPIENT = "leaguesquared@lwm-info.org";
 
+export function isValidEmailAddress(value) {
+  const email = String(value || "").trim().toLowerCase();
+  return email.length <= 254 &&
+    /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email);
+}
+
 function staffRecipient(recipient, env) {
   const value = String(recipient || "").trim().toLowerCase();
-  const domain = value.split("@")[1];
-  return value.length <= 254 &&
-    /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(value) &&
+  const domain = value.slice(value.lastIndexOf("@") + 1);
+  return isValidEmailAddress(value) &&
     [String(env.STAFF_EMAIL_DOMAIN || "lwm-info.org").trim().toLowerCase(), "lwmmi.org"].includes(domain);
 }
 
-async function submitDispatcher(env, recipient, report) {
-  if (!staffRecipient(recipient, env)) throw new Error("Invalid staff email recipient.");
+async function submitDispatcher(env, recipient, report, recipientType = "staff") {
+  const value = String(recipient || "").trim().toLowerCase();
+  const allowed = recipientType === "reservation"
+    ? isValidEmailAddress(value)
+    : staffRecipient(value, env);
+  if (!allowed) {
+    throw new Error(recipientType === "reservation" ? "Invalid reservation email recipient." : "Invalid staff email recipient.");
+  }
   if (typeof env.EMAIL?.send !== "function") throw new Error("Cloudflare EMAIL binding is not configured.");
   const result = await env.EMAIL.send({
     from: { email: SENDER, name: "League Parking" },
-    to: recipient,
+    to: value,
     subject: report.subject,
     html: report.message + '<p><a href="' + APP + '">Open parking reservations</a></p>',
     text: report.text + "\n\nOpen parking reservations: " + APP
@@ -168,7 +179,7 @@ export async function sendReservationNotice(env, recipient, details) {
     return { submitted: false, skipped: true };
   }
   const report = buildReservationNotice(details.type, details);
-  const messageId = await submitDispatcher(env, recipient, report);
+  const messageId = await submitDispatcher(env, recipient, report, "reservation");
   return { submitted: true, deliveryConfirmed: false, messageId };
 }
 
