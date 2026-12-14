@@ -1,4 +1,4 @@
-import { sendParkingEmail, scheduledParkingEmail, sendReservationNotice } from "./weekly-email.js";
+import { isValidEmailAddress, sendParkingEmail, scheduledParkingEmail, sendReservationNotice } from "./weekly-email.js";
 import { currentDateInTimeZone, dateRange, isValidDate, isValidSpot } from "./booking-rules.js";
 
 const MAX_QUERY_DAYS = 93;
@@ -26,14 +26,6 @@ async function readJson(request) {
 
 function daysBetween(start, end) {
   return Math.floor((Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / 86_400_000) + 1;
-}
-
-function isValidStaffEmail(value, env) {
-  const email = String(value || "").trim().toLowerCase();
-  if (email.length > 254 || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) return false;
-  const configuredDomain = String(env.STAFF_EMAIL_DOMAIN || "lwm-info.org").trim().toLowerCase();
-  const domain = email.slice(email.lastIndexOf("@") + 1);
-  return new Set([configuredDomain, "lwmmi.org"]).has(domain);
 }
 
 async function trySendNotice(env, recipient, details) {
@@ -75,8 +67,8 @@ async function createReservation(request, env) {
   const ownerName = String(body.ownerName || "").trim().replace(/\s+/g, " ");
   if (!ownerName || ownerName.length > 80) return errorJson("Enter your name (80 characters or fewer).");
   const ownerEmail = String(body.ownerEmail || "").trim().toLowerCase();
-  if (!isValidStaffEmail(ownerEmail, env)) {
-    return errorJson("Enter your League work email address.");
+  if (!isValidEmailAddress(ownerEmail)) {
+    return errorJson("Enter a valid email address.");
   }
 
   const start = String(body.startDate || "");
