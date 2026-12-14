@@ -202,7 +202,11 @@ export default {
         if (!["weekly", "confirmation", "cancellation"].includes(type)) {
           return errorJson("Choose weekly, confirmation, or cancellation for the test email.");
         }
-        const result = await sendParkingEmail(env, type);
+        const recipient = String(body.recipient || "eeagon@lwm-info.org").trim().toLowerCase();
+        if (!["eeagon@lwm-info.org", "eagonfamilypost@gmail.com"].includes(recipient)) {
+          return errorJson("Choose one of the approved test recipients.");
+        }
+        const result = await sendParkingEmail(env, type, recipient);
         return json(result);
       }
       if (request.method === "GET" && url.pathname === "/api/session") {
