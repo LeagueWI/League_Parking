@@ -1,5 +1,5 @@
-// Parking reservation email dispatch through the Jotform email dispatcher.
-// The schedule and reservation notices remain off until PARKING_EMAIL_ENABLED is true.
+// Parking reservation email dispatch through Cloudflare Email Sending.
+// Individual and weekly production delivery are separately gated.
 const ZONE = "America/Chicago";
 const SPOTS = [18, 19, 20, 42, 44];
 const APP = "https://lwm-parking-reservations.eeagon.workers.dev";
@@ -88,6 +88,7 @@ async function createReport(env, now = new Date()) {
     end,
     total: lookup.size,
     label: dateLabel(start) + " – " + dateLabel(end),
+    text: summary + "\n\n" + days.map(day => dateLabel(day.date) + ": " + SPOTS.map(spot => spotLabel(spot) + ": " + (lookup.get(day.date + "/" + spot) || "Available")).join("; ")).join("\n") + "\n\nFull-day reservations. Availability may change.",
     subject: "Week of " + Number(start.slice(5, 7)) + "/" + Number(start.slice(8, 10)) +
       ": League Parking Details",
     message: "<div style=\"font-family:Arial,Helvetica,sans-serif;color:#233845;\">" +
@@ -122,6 +123,7 @@ export function buildReservationNotice(type, details) {
 
   return {
     label,
+    text: (details.ownerName ? "Hello " + details.ownerName + ",\n\n" : "") + "Your parking reservation " + verb + ".\n" + spotLabel(details.spot) + "\n" + dates.map(dateLabel).join("\n") + "\nFull-day reservations.",
     subject: subject + ": " + spotLabel(details.spot),
     message: "<div style=\"font-family:Arial,Helvetica,sans-serif;color:#233845;line-height:1.5;\">" +
       greeting + "<p>Your parking reservation " + verb + ".</p>" +
@@ -131,55 +133,30 @@ export function buildReservationNotice(type, details) {
   };
 }
 
-async function jotformQuestions(env) {
-  const url = new URL("https://api.jotform.com/form/" +
-    encodeURIComponent(env.JOTFORM_FORM_ID) + "/questions");
-  url.searchParams.set("apiKey", env.JOTFORM_API_KEY);
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("Jotform question lookup failed: " + response.status);
-  const body = await response.json();
-  const questions = Object.values(body.content || []);
-  const map = Object.fromEntries(questions
-    .filter((question) => question.name && question.qid)
-    .map((question) => [question.name, question.qid]));
-  for (const name of ["recipientEmail", "reportingWeek", "emailSubject", "emailMessage", "emailType"]) {
-    if (!map[name]) throw new Error("Jotform dispatcher is missing the " + name + " field.");
-  }
-  return map;
+const SENDER = "parking@leaguewiapps.com";
+const TEST_RECIPIENT = "eeagon@lwm-info.org";
+const WEEKLY_RECIPIENT = "leaguesquared@lwm-info.org";
+
+function staffRecipient(recipient, env) {
+  const value = String(recipient || "").trim().toLowerCase();
+  const domain = value.split("@")[1];
+  return value.length <= 254 &&
+    /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(value) &&
+    [String(env.STAFF_EMAIL_DOMAIN || "lwm-info.org").trim().toLowerCase(), "lwmmi.org"].includes(domain);
 }
 
-async function submitDispatcher(env, recipient, report, emailType) {
-  if (!env.JOTFORM_API_KEY || !env.JOTFORM_FORM_ID) {
-    throw new Error("Jotform dispatcher is not configured.");
-  }
-  const questions = await jotformQuestions(env);
-  const fields = {
-    recipientEmail: recipient,
-    reportingWeek: report.label,
-    emailSubject: report.subject,
-    emailMessage: report.message,
-    emailType
-  };
-  const body = new URLSearchParams();
-  for (const [name, value] of Object.entries(fields)) {
-    body.set("q" + questions[name] + "_" + name, String(value));
-  }
-  body.set("formID", String(env.JOTFORM_FORM_ID));
-  body.set("simple_spc", env.JOTFORM_FORM_ID + "-" + env.JOTFORM_FORM_ID);
-  body.set("website", "");
-  const response = await fetch(
-    "https://submit.jotform.com/submit/" + encodeURIComponent(env.JOTFORM_FORM_ID) + "/",
-    {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded;charset=UTF-8" },
-      body,
-      redirect: "manual"
-    }
-  );
-  if (response.status < 200 || response.status >= 400) {
-    throw new Error("Jotform submission failed: " + response.status);
-  }
-  return response.status;
+async function submitDispatcher(env, recipient, report) {
+  if (!staffRecipient(recipient, env)) throw new Error("Invalid staff email recipient.");
+  if (typeof env.EMAIL?.send !== "function") throw new Error("Cloudflare EMAIL binding is not configured.");
+  const result = await env.EMAIL.send({
+    from: { email: SENDER, name: "League Parking" },
+    to: recipient,
+    subject: report.subject,
+    html: report.message + '<p><a href="' + APP + '">Open parking reservations</a></p>',
+    text: report.text + "\n\nOpen parking reservations: " + APP
+  });
+  if (!result?.messageId) throw new Error("Cloudflare did not return a message ID.");
+  return result.messageId;
 }
 
 export async function sendReservationNotice(env, recipient, details) {
@@ -188,8 +165,8 @@ export async function sendReservationNotice(env, recipient, details) {
     return { submitted: false, skipped: true };
   }
   const report = buildReservationNotice(details.type, details);
-  const status = await submitDispatcher(env, recipient, report, details.type);
-  return { submitted: true, deliveryConfirmed: false, status };
+  const messageId = await submitDispatcher(env, recipient, report);
+  return { submitted: true, deliveryConfirmed: false, messageId };
 }
 
 function testNotice(type, report) {
@@ -199,7 +176,7 @@ function testNotice(type, report) {
       subject: "TEST: " + report.subject,
       message: "<p><strong>This is a test message. The staff distribution list will not receive it.</strong></p>" +
         report.message,
-      emailType: "test_weekly"
+      text: "TEST: The staff distribution list will not receive this message.\n\n" + report.text
     };
   }
   const date = nextWorkWeek()[0].date;
@@ -215,7 +192,7 @@ function testNotice(type, report) {
     subject: "TEST: " + notice.subject,
     message: "<p><strong>This is a test message. No reservation was created or changed.</strong></p>" +
       notice.message,
-    emailType: "test_" + type
+    text: "TEST: No reservation was created or changed.\n\n" + notice.text
   };
 }
 
@@ -223,14 +200,14 @@ export async function sendParkingEmail(env, type = "weekly") {
   if (!["weekly", "confirmation", "cancellation"].includes(type)) {
     throw new Error("Choose weekly, confirmation, or cancellation for the test email.");
   }
-  const recipient = "eeagon@lwm-info.org";
-  const report = await createReport(env);
+  const recipient = TEST_RECIPIENT;
+  const report = type === "weekly" ? await createReport(env) : null;
   const test = testNotice(type, report);
-  const status = await submitDispatcher(env, recipient, test, test.emailType);
+  const messageId = await submitDispatcher(env, recipient, test);
   return {
     submitted: true,
     deliveryConfirmed: false,
-    status,
+    messageId,
     to: recipient,
     type,
     subject: test.subject,
@@ -241,10 +218,10 @@ export async function sendParkingEmail(env, type = "weekly") {
 export async function scheduledParkingEmail(controller, env) {
   const parts = localParts(new Date(controller.scheduledTime));
   if (parts.weekday !== "Sun" || Number(parts.hour) !== 18) return;
-  // Keep this false until the weekly, confirmation, and cancellation test emails are approved.
-  if (env.PARKING_EMAIL_ENABLED !== "true") return;
+  // Do not broadcast until all three test messages have been reviewed.
+  if (env.PARKING_WEEKLY_EMAIL_ENABLED !== "true") return;
 
-  const report = await createReport(env);
+  const report = await createReport(env, new Date(controller.scheduledTime));
   await env.DB.prepare(
     "CREATE TABLE IF NOT EXISTS weekly_email_log " +
     "(week_start TEXT PRIMARY KEY, created_at TEXT NOT NULL)"
@@ -255,9 +232,7 @@ export async function scheduledParkingEmail(controller, env) {
   if (!claim.meta?.changes) return;
 
   try {
-    // The Jotform condition routes emailType=weekly to the staff distribution list.
-    // The autoresponder sends one copy to the shared parking mailbox.
-    await submitDispatcher(env, "leaguesquared@lwm-info.org", report, "weekly");
+    await submitDispatcher(env, WEEKLY_RECIPIENT, report);
   } catch (error) {
     await env.DB.prepare("DELETE FROM weekly_email_log WHERE week_start = ?")
       .bind(report.start).run();
