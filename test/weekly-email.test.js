@@ -80,17 +80,17 @@ test("reservation notices remain disabled until the individual email flag is ena
   assert.deepEqual(result, { submitted: false, disabled: true });
 });
 
-test("individual notices use Cloudflare Email Sending when enabled", async () => {
+test("individual notices accept any valid email address through Cloudflare Email Sending", async () => {
   const { env, messages } = mockEnv();
   env.PARKING_EMAIL_ENABLED = "true";
-  const result = await sendReservationNotice(env, "staff@lwm-info.org", {
+  const result = await sendReservationNotice(env, "person@example.com", {
     type: "confirmation", ownerName: "Jordan", spot: 19, dates: ["2026-12-14"]
   });
 
   assert.equal(result.messageId, "mock-1");
   assert.equal(result.submitted, true);
   assert.equal(messages.length, 1);
-  assert.equal(messages[0].to, "staff@lwm-info.org");
+  assert.equal(messages[0].to, "person@example.com");
   assert.equal(messages[0].from.email, "parking@leaguewiapps.com");
   assert.match(messages[0].subject, /P2 · Space 19/);
   assert.match(messages[0].html, /P3 is Parking Level 3, one level below P2/);
