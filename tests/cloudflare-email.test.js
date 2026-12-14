@@ -48,12 +48,13 @@ test("legacy placeholder addresses are skipped", async () => {
   assert.equal(calls.length, 0);
 });
 
-test("staff notices escape HTML and reject external recipients", async () => {
+test("individual notices escape HTML and accept valid external recipients", async () => {
   const { env, calls } = mockEnv();
   env.PARKING_EMAIL_ENABLED = "true";
-  await sendReservationNotice(env, "staff@lwmmi.org", notice);
+  await sendReservationNotice(env, "outside@example.com", notice);
   assert.match(calls[0].html, /&lt;Test&gt;/);
-  await assert.rejects(sendReservationNotice(env, "outside@example.com", notice), /Invalid staff email recipient/);
+  assert.equal(calls[0].to, "outside@example.com");
+  await assert.rejects(sendReservationNotice(env, "not-an-email", notice), /Invalid reservation email recipient/);
   assert.equal(calls.length, 1);
 });
 
