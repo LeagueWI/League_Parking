@@ -157,7 +157,7 @@ footer { display: flex; justify-content: space-between; gap: 15px; padding: 0 0 
 .level-space-card { min-width: 0; padding: 14px; background: #f7f9fa; border: 1px solid var(--line); border-radius: 10px; }
 .level-card-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 11px; }
 .level-card-heading .level-badge { min-width: 36px; min-height: 29px; font-size: 11px; }
-.additional-stall { position: relative; inset: auto; width: 100%; min-height: 126px; padding: 12px; border-radius: 10px; gap: 7px; }
+.additional-stall { position: relative; inset: auto; width: min(100%, 128px); height: 137px; min-height: 0; margin-inline: auto; padding: 12px; border-radius: 10px; gap: 7px; }
 .additional-stall .spot-level { font-size: 11px; }
 .additional-stall .spot-number { font-size: 30px; }
 .additional-stall .parking-status { font-size: 12px; }
