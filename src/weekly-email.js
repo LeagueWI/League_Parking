@@ -41,10 +41,12 @@ function dateLabel(value) {
 }
 
 function spotLabel(spot) {
-  if (Number(spot) === 42) return "Parking Level 2, Space 42";
-  if (Number(spot) === 44) return "Parking Level 3, Space 44";
-  return "Space " + Number(spot);
+  const number = Number(spot);
+  const level = number === 44 ? "P3" : "P2";
+  return level + " · Space " + number;
 }
+
+const LOCATION_KEY = "P2 is Parking Level 2. P3 is Parking Level 3, one level below P2.";
 
 async function createReport(env, now = new Date()) {
   const days = nextWorkWeek(now);
@@ -96,7 +98,7 @@ async function createReport(env, now = new Date()) {
       "<table cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;font-size:14px;line-height:1.4;\">" +
       "<thead><tr>" + headers + "</tr></thead><tbody>" + rows + "</tbody></table>" +
       "<p style=\"margin:14px 0 0;font-size:12px;color:#687783;\">" +
-      "Full-day reservations. Availability may change; check the parking app for the latest schedule.</p></div>"
+      "Full-day reservations. " + LOCATION_KEY + " Availability may change; check the parking app for the latest schedule.</p></div>"
   };
 }
 
@@ -129,6 +131,7 @@ export function buildReservationNotice(type, details) {
       greeting + "<p>Your parking reservation " + verb + ".</p>" +
       "<p><strong>" + htmlEscape(spotLabel(details.spot)) + "</strong></p>" +
       countLine +
+      "<p style=\"font-size:12px;color:#687783;\">" + LOCATION_KEY + "</p>" +
       "<p>View the current schedule or manage reservations in the parking app.</p></div>"
   };
 }

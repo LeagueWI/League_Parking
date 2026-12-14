@@ -1,10 +1,10 @@
 const spots = [18, 19, 20, 42, 44];
 const spotLabels = Object.freeze({
-  18: "Space 18",
-  19: "Space 19",
-  20: "Space 20",
-  42: "Parking Level 2, Space 42",
-  44: "Parking Level 3, Space 44"
+  18: "P2 · Space 18",
+  19: "P2 · Space 19",
+  20: "P2 · Space 20",
+  42: "P2 · Space 42",
+  44: "P3 · Space 44"
 });
 const spotLabel = (spot) => spotLabels[Number(spot)] || "Space " + spot;
 const state = {
@@ -299,7 +299,7 @@ async function start() {
 document.querySelectorAll(".mode-button").forEach((button) => button.addEventListener("click", () => setMode(button.dataset.mode)));
 form.addEventListener("submit", submitBooking);
 scheduleBody.addEventListener("click", handleDocumentClick);
-document.querySelector(".parking-layout").addEventListener("click", clickMapSpot);
+document.querySelector(".parking-map-card").addEventListener("click", clickMapSpot);
 el("map-date").addEventListener("change", async (event) => {
   try { await changeMapDate(event.target.value); } catch (error) { showNotice(error.message, true); }
 });

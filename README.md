@@ -1,10 +1,10 @@
 # Office Parking Reservations
 
-A small office reservation app for five parking spaces: **18, 19, and 20**, **Parking Level 2, Space 42**, and **Parking Level 3, Space 44**. Staff can reserve one full day, create weekly recurring reservations through a chosen end date, cancel one occurrence, or cancel the remaining dates in a series. The app collects a work email for reservation confirmations and cancellation notices. Weekly staff updates remain off until the message tests are approved.
+A small office reservation app for five parking spaces: **P2 · Spaces 18, 19, 20, and 42** and **P3 · Space 44**. P2 means Parking Level 2; P3 means Parking Level 3, one level below P2. Staff can reserve one full day, create weekly recurring reservations through a chosen end date, cancel one occurrence, or cancel the remaining dates in a series. The app collects a work email for reservation confirmations and cancellation notices. Weekly staff updates remain off until the message tests are approved.
 
 ## How it works
 
-- The browser displays a month at a time with all five spaces. Spaces 18, 19, and 20 appear on the parking layout; spaces 42 and 44 appear in separate cards labeled Parking Level 2 and Parking Level 3.
+- The browser displays a month at a time with all five spaces. Spaces 18, 19, and 20 appear on the existing parking layout; spaces 42 and 44 appear as matching stall illustrations labeled P2 and P3. Their illustrations do not show physical positions.
 - The application opens without sign-in. Anyone with its URL can view, create, or cancel any reservation. Do not use for confidential information.
 - Cloudflare D1 stores active reservations. A database uniqueness rule permits only one reservation for each space and date, including when two people submit at nearly the same time.
 - Recurring reservations are stored as individual dates plus a series record. If a date conflicts, the series is not partially saved. The response identifies conflicts found before submission; a simultaneous claim is rejected and the schedule can be refreshed.
