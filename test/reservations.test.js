@@ -84,8 +84,8 @@ test("recurring booking stores the staff email without exposing it in the calend
   assert.doesNotMatch(await calendar.text(), /matt@lwmmi\.org/i);
 });
 
-test("booking rejects email addresses outside the staff domains", async () => {
-  const { env, batches, prepared } = makeEnv();
+test("booking accepts a valid email address outside the staff domains", async () => {
+  const { env, batches } = makeEnv();
   const response = await worker.fetch(reservationRequest({
     ownerName: "Outside User",
     ownerEmail: "person@example.com",
@@ -95,8 +95,9 @@ test("booking rejects email addresses outside the staff domains", async () => {
     weekdays: null
   }), env);
 
-  assert.equal(response.status, 400);
-  assert.equal((await response.json()).error, "Enter your League work email address.");
-  assert.equal(prepared.length, 0);
-  assert.equal(batches.length, 0);
+  const payload = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(payload.saved, 1);
+  assert.equal(batches.length, 1);
+  assert.equal(batches[0][0].values[4], "person@example.com");
 });
