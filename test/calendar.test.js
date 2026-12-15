@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 import { reservationCalendar } from "../src/calendar.js";
 import { sendReservationNotice, weeklyPreview } from "../src/weekly-email.js";
 
+test("full day reservations use all day dates with exclusive ends", () => {
+  const ics = reservationCalendar({ spot: 18, period: "full", events: [
+    { id: "one", date: "2026-12-31" }, { id: "two", date: "2027-03-14" }
+  ] });
+  assert.match(ics, /DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101/);
+  assert.match(ics, /DTSTART;VALUE=DATE:20270314\r\nDTEND;VALUE=DATE:20270315/);
+});
+
 test("calendar uses Chicago times across daylight saving and stable event IDs", () => {
   const ics = reservationCalendar({ spot: 44, period: "am", events: [
     { id: "first", date: "2026-12-21" }, { id: "second", date: "2027-06-21" }

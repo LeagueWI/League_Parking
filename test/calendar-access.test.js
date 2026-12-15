@@ -1,7 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
-import { calendarPath } from "../src/calendar.js";
+import { calendarPath, calendarPreview } from "../src/calendar.js";
+
+test("full day preview links use all day calendar dates", () => {
+  const html = calendarPreview({ spot: 18, period: "full", events: [{ id: "one", date: "2026-12-31" }] }, "/calendar");
+  assert.match(html, /All-day calendar event/);
+  assert.match(html, /dates=20261231%2F20270101/);
+  assert.match(html, /allday=true/);
+  assert.match(html, /startdt=2026-12-31T00%3A00%3A00/);
+});
 
 const rows = [
   { id: "one", spot: 44, period: "pm", date: "2026-12-21" },
