@@ -53,3 +53,18 @@ The application uses a Cloudflare Worker and D1. Authentication is not required.
 - The schedule shows the name supplied for each reservation. The email address entered is stored for notice delivery and is never returned by the public schedule API.
 - Email delivery is handled through Cloudflare Email Sending. Cloudflare message IDs confirm acceptance, not inbox receipt. Existing reservations without an email address cannot receive individual cancellation notices. The app does not verify ownership of entered email addresses.
 - No reservation records, credentials, or API keys belong in GitHub.
+
+## Reservation periods and email design
+
+Choose a full day (8 AM to 5 PM), morning (8 AM to noon), or afternoon
+(noon to 5 PM), including for recurring reservations. Morning and afternoon
+can be booked independently; a full day blocks both. Existing reservations
+remain full day. Apply migration 0003 before deploying the updated Worker:
+
+    npm run db:migrate:remote
+
+Individual confirmation and cancellation messages include a visual space
+locator and a link to the app. The weekly message shows morning and afternoon
+availability for each weekday. Weekly distribution remains off until
+PARKING_WEEKLY_EMAIL_ENABLED is explicitly set to true. Individual messages
+continue to use the existing Cloudflare EMAIL binding.

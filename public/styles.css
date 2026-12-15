@@ -172,3 +172,22 @@ footer { display: flex; justify-content: space-between; gap: 15px; padding: 0 0 
   .additional-stall .spot-number { font-size: 26px; }
   .additional-stall .parking-status { font-size: 10px; }
 }
+
+/* League colors with dark text and visible focus indicators. */
+:root { --ink: #19286b; --teal: #19286b; --teal-dark: #19286b; --teal-pale: #e9edf8; --muted: #475569; }
+.brand-mark, .primary-button { background: #19286b; color: #fff; }
+.topbar { border-bottom: 3px solid #fdb714; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #19286b; outline-offset: 3px; }
+.form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.map-period-field { display: flex; align-items: center; gap: 10px; margin: 14px 0; font-size: 14px; font-weight: 700; }
+.map-period-field select { padding: 8px; border: 1px solid #94a3b8; border-radius: 6px; color: #19286b; background: white; }
+.parking-spot.is-partial { color: #573b00; border-color: #916300; background: #fff2cc; }
+.slot-stack { display: grid; gap: 5px; }
+.slot-stack .reserve-button { white-space: normal; }
+@media (max-width: 760px) {
+  .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .map-period-field { flex-wrap: wrap; }
+}
+@media (max-width: 480px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+}

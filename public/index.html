@@ -23,7 +23,7 @@
           <div>
             <p class="eyebrow">MADISON OFFICE</p>
             <h1>Reserve a parking space</h1>
-            <p class="intro-copy">Choose a space for a day or set up a weekly schedule. Enter your email address to receive reservation notices.</p>
+            <p class="intro-copy">Choose a full day or half day, or set up a weekly schedule. Enter your email address to receive reservation notices.</p>
           </div>
           <div class="availability-note"><span class="status-dot" aria-hidden="true"></span><span><strong>P2</strong> · Spaces 18, 19, 20, 42 &nbsp; <strong>P3</strong> · Space 44, one level below P2 · Full day</span></div>
         </section>
@@ -65,6 +65,14 @@
                 </select>
               </label>
               <label class="field">
+                <span>Time of day</span>
+                <select id="booking-period" name="period" required>
+                  <option value="full">Full day · 8 AM–5 PM</option>
+                  <option value="am">Morning · 8 AM–noon</option>
+                  <option value="pm">Afternoon · noon–5 PM</option>
+                </select>
+              </label>
+              <label class="field">
                 <span id="start-label">Date</span>
                 <input id="start-date" name="startDate" type="date" required>
               </label>
@@ -100,7 +108,14 @@
             <div><p class="eyebrow">PARKING AVAILABILITY</p><h2 id="map-heading">Choose a date and space</h2></div>
             <label class="map-date-field">Reservation date <input id="map-date" type="date" aria-label="Date to view parking availability"></label>
           </div>
-          <p class="intro-copy map-description">Select an available space to reserve it. Select a reserved space to cancel that date or its recurring series.</p>
+          <p class="intro-copy map-description">Choose a time to see availability. Select an available space to reserve it, or a reserved space to cancel.</p>
+          <label class="map-period-field">Time to view
+            <select id="map-period">
+              <option value="full">Full day · 8 AM–5 PM</option>
+              <option value="am">Morning · 8 AM–noon</option>
+              <option value="pm">Afternoon · noon–5 PM</option>
+            </select>
+          </label>
           <div class="level-heading">
             <span class="level-badge">P2</span>
             <div><h3>Parking Level 2</h3><p>Spaces 18, 19, 20, and 42</p></div>
@@ -156,7 +171,7 @@
               <tbody id="schedule-body"></tbody>
             </table>
           </div>
-          <p class="schedule-footnote">P2 is Parking Level 2. P3 is Parking Level 3, one level below P2. Reservations cover the full day. Anyone with the link can reserve or cancel a space. A recurring booking creates a separate reservation for each date, so you can cancel one date or the full series.</p>
+          <p class="schedule-footnote">P2 is Parking Level 2. P3 is Parking Level 3, one level below P2. Each space can be reserved for a full day, morning (8 AM–noon), or afternoon (noon–5 PM). Anyone with the link can reserve or cancel a space. A recurring booking creates a separate reservation for each date, so you can cancel one date or the full series.</p>
         </section>
 
       </main>

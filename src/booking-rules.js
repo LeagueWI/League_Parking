@@ -45,3 +45,8 @@ export function currentDateInTimeZone(timeZone, now = new Date()) {
   return values.year + "-" + values.month + "-" + values.day;
 }
 
+
+export const RESERVATION_PERIODS = Object.freeze(["full", "am", "pm"]);
+export function periodLabel(period = "full") {
+  return ({ full: "Full day · 8 AM–5 PM", am: "Morning · 8 AM–noon", pm: "Afternoon · noon–5 PM" })[period] || "Full day · 8 AM–5 PM";
+}

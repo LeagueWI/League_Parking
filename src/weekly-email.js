@@ -1,138 +1,148 @@
-// Parking reservation email dispatch through Cloudflare Email Sending.
-// Individual and weekly production delivery are separately gated.
+import { PARKING_SPOTS, periodLabel } from "./booking-rules.js";
+
+// Individual notices and weekly distribution have separate delivery gates.
 const ZONE = "America/Chicago";
-const SPOTS = [18, 19, 20, 42, 44];
+const SPOTS = PARKING_SPOTS;
 const APP = "https://lwm-parking-reservations.eeagon.workers.dev";
+const NAVY = "#19286B";
+const GOLD = "#FDB714";
+const INK = "#18233B";
+const MUTED = "#475569";
+const LINE = "#CBD5E1";
+const PALE = "#F1F5F9";
+const GREEN = "#285C37";
 
 const iso = (date) => date.toISOString().slice(0, 10);
-
 function localParts(now) {
   return Object.fromEntries(new Intl.DateTimeFormat("en-US", {
     timeZone: ZONE, weekday: "short", year: "numeric", month: "2-digit",
     day: "2-digit", hour: "2-digit", hourCycle: "h23"
   }).formatToParts(now).map((part) => [part.type, part.value]));
 }
-
 function nextWorkWeek(now = new Date()) {
   const parts = localParts(now);
   const first = new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day));
-  const offset = (8 - first.getUTCDay()) % 7 || 7;
-  first.setUTCDate(first.getUTCDate() + offset);
+  first.setUTCDate(first.getUTCDate() + ((8 - first.getUTCDay()) % 7 || 7));
   return Array.from({ length: 5 }, (_, index) => {
     const date = new Date(first);
     date.setUTCDate(first.getUTCDate() + index);
-    return {
-      date: iso(date),
-      day: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][index]
-    };
+    return { date: iso(date), day: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][index] };
   });
 }
-
 function htmlEscape(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[character]);
 }
-
 function dateLabel(value) {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric"
   }).format(new Date(value + "T00:00:00Z"));
 }
-
 function spotLabel(spot) {
-  const number = Number(spot);
-  const level = number === 44 ? "P3" : "P2";
-  return level + " · Space " + number;
+  return (Number(spot) === 44 ? "P3" : "P2") + " · Space " + Number(spot);
 }
-
 const LOCATION_KEY = "P2 is Parking Level 2. P3 is Parking Level 3, one level below P2.";
-
-async function createReport(env, now = new Date()) {
-  const days = nextWorkWeek(now);
-  const start = days[0].date;
-  const end = days[4].date;
-  const result = await env.DB.prepare(
-    "SELECT booking_date AS date, spot, owner_name AS name FROM reservations " +
-    "WHERE booking_date BETWEEN ? AND ? ORDER BY booking_date, spot"
-  ).bind(start, end).all();
-
-  const lookup = new Map();
-  for (const reservation of result.results || []) {
-    const key = reservation.date + "/" + reservation.spot;
-    if (lookup.has(key)) throw new Error("Duplicate parking reservation: " + key);
-    lookup.set(key, reservation.name || "Reserved");
-  }
-
-  const cellStyle = "padding:12px 10px;border:1px solid #dce5e8;text-align:left;vertical-align:top;";
-  const rows = days.map((day, index) => {
-    const cells = SPOTS.map((spot) => {
-      const name = lookup.get(day.date + "/" + spot);
-      return "<td style=\"" + cellStyle + (name ? "color:#233845;" : "color:#386657;") + "\">" +
-        htmlEscape(name || "Available") + "</td>";
-    }).join("");
-    return "<tr style=\"background:" + (index % 2 ? "#f3f7f6" : "#ffffff") + ";\">" +
-      "<th scope=\"row\" style=\"" + cellStyle + "font-weight:normal;white-space:nowrap;\">" +
-      htmlEscape(day.day + ", " + dateLabel(day.date)) + "</th>" + cells + "</tr>";
-  }).join("");
-
-  const capacity = SPOTS.length * days.length;
-  const summary = lookup.size === 0
-    ? "No reservations this week. All " + capacity + " spaces are available."
-    : lookup.size + " reserved · " + (capacity - lookup.size) + " available";
-  const headers = ["Date", ...SPOTS.map(spotLabel)].map((label) =>
-    "<th scope=\"col\" style=\"" + cellStyle + "background:#173b50;color:#ffffff;font-weight:bold;\">" +
-    htmlEscape(label) + "</th>"
-  ).join("");
-
-  return {
-    start,
-    end,
-    total: lookup.size,
-    label: dateLabel(start) + " – " + dateLabel(end),
-    text: summary + "\n\n" + days.map(day => dateLabel(day.date) + ": " + SPOTS.map(spot => spotLabel(spot) + ": " + (lookup.get(day.date + "/" + spot) || "Available")).join("; ")).join("\n") + "\n\nFull-day reservations. Availability may change.",
-    subject: "Week of " + Number(start.slice(5, 7)) + "/" + Number(start.slice(8, 10)) +
-      ": League Parking Details",
-    message: "<div style=\"font-family:Arial,Helvetica,sans-serif;color:#233845;\">" +
-      "<p style=\"margin:0 0 16px;font-size:15px;\"><strong>" + htmlEscape(summary) + "</strong></p>" +
-      "<table cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;font-size:14px;line-height:1.4;\">" +
-      "<thead><tr>" + headers + "</tr></thead><tbody>" + rows + "</tbody></table>" +
-      "<p style=\"margin:14px 0 0;font-size:12px;color:#687783;\">" +
-      "Full-day reservations. " + LOCATION_KEY + " Availability may change; check the parking app for the latest schedule.</p></div>"
-  };
+const font = "font-family:Arial,Helvetica,sans-serif;";
+function frame(title, body) {
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F1F5F9;' + font + '"><tr><td align="center" style="padding:16px 8px;">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;color:' + INK + ';' + font + '">' +
+    '<tr><td style="background:' + NAVY + ';border-bottom:5px solid ' + GOLD + ';padding:22px 20px;color:#ffffff;">' +
+    '<div style="font-size:14px;font-weight:bold;letter-spacing:1px;">LEAGUE PARKING</div>' +
+    '<div style="font-size:26px;line-height:1.25;font-weight:bold;margin-top:6px;">' + htmlEscape(title) + '</div></td></tr>' +
+    '<tr><td style="padding:22px 20px;font-size:16px;line-height:1.5;">' + body + '</td></tr>' +
+    '<tr><td style="padding:16px 20px;background:#F1F5F9;font-size:14px;line-height:1.5;color:' + MUTED + ';">' +
+    '<a href="' + APP + '" style="color:' + NAVY + ';font-weight:bold;text-decoration:underline;">Open parking reservations</a>' +
+    '<br>Check the app for the latest schedule.</td></tr></table></td></tr></table>';
+}
+function stall(spot, selected) {
+  const active = Number(spot) === Number(selected);
+  return '<td width="33%" valign="top" style="padding:3px;">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:12px 2px;border:2px solid ' +
+    (active ? NAVY : LINE) + ';background:' + (active ? GOLD : PALE) + ';color:' + NAVY + ';">' +
+    '<div style="font-size:12px;font-weight:bold;">' + (Number(spot) === 44 ? "P3" : "P2") + '</div>' +
+    '<div style="font-size:24px;font-weight:bold;">' + spot + '</div>' +
+    '<div style="font-size:12px;font-weight:bold;">' + (active ? "YOUR SPACE" : "&nbsp;") + '</div></td></tr></table></td>';
+}
+function parkingVisual(spot) {
+  return '<div style="font-size:18px;font-weight:bold;color:' + NAVY + ';margin:16px 0 5px;">Parking spaces</div>' +
+    '<div style="font-size:14px;color:' + MUTED + ';">P2 · Spaces 20, 19, 18</div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' + [20,19,18].map(n => stall(n,spot)).join("") + '</tr></table>' +
+    '<div style="font-size:14px;color:' + MUTED + ';margin-top:8px;">Additional spaces by level</div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' + [42,44].map(n => stall(n,spot)).join("") + '</tr></table>' +
+    '<div style="font-size:13px;color:' + MUTED + ';margin-top:8px;">' + LOCATION_KEY + ' Spaces 42 and 44 are shown separately, not in their physical positions.</div>';
 }
 
 export function buildReservationNotice(type, details) {
   const dates = details.dates || [];
   const recurring = dates.length > 1;
-  const stateText = type === "confirmation" ? "confirmed" : "canceled";
+  const period = periodLabel(details.period);
   const label = type === "confirmation" ? "Reservation confirmation" : "Cancellation notice";
-  const subject = type === "confirmation"
-    ? (recurring ? "Recurring parking reservation confirmed" : "Parking reservation confirmed")
-    : (recurring ? "Recurring parking reservation canceled" : "Parking reservation canceled");
-  const dayNames = [...new Set(dates.map((date) =>
-    new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" })
-      .format(new Date(date + "T00:00:00Z"))
-  ))];
+  const subject = (recurring ? "Recurring parking reservation " : "Parking reservation ") +
+    (type === "confirmation" ? "confirmed" : "canceled") + ": " + spotLabel(details.spot);
+  const verb = type === "confirmation" ? "confirmed" : "canceled";
   const first = dates.length ? dateLabel(dates[0]) : "";
   const last = dates.length ? dateLabel(dates[dates.length - 1]) : "";
-  const countLine = recurring
-    ? "<p>" + dates.length + " full-day dates are included, between " + htmlEscape(first) +
-      " and " + htmlEscape(last) + ". Repeat days: " + htmlEscape(dayNames.join(", ")) + ".</p>"
-    : "<p>Date: " + htmlEscape(first) + " (full day).</p>";
-  const greeting = details.ownerName ? "<p>Hello " + htmlEscape(details.ownerName) + ",</p>" : "";
-  const verb = type === "confirmation" ? "is " + stateText : "has been " + stateText;
-
+  const dateText = recurring ? dates.length + " dates, from " + first + " to " + last : first;
+  const greeting = details.ownerName ? "Hello " + details.ownerName + "," : "";
+  const body = (greeting ? '<p style="margin:0 0 12px;">' + htmlEscape(greeting) + '</p>' : "") +
+    '<p style="margin:0 0 12px;">Your parking reservation is ' + verb + '.</p>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:' + PALE +
+    ';border-left:5px solid ' + GOLD + ';padding:14px;color:' + NAVY + ';">' +
+    '<div style="font-size:22px;font-weight:bold;">' + htmlEscape(spotLabel(details.spot)) + '</div>' +
+    '<div style="font-size:16px;">' + htmlEscape(dateText) + '</div><div style="font-size:16px;">' +
+    htmlEscape(period) + '</div></td></tr></table>' + parkingVisual(details.spot);
   return {
-    label,
-    text: (details.ownerName ? "Hello " + details.ownerName + ",\n\n" : "") + "Your parking reservation " + verb + ".\n" + spotLabel(details.spot) + "\n" + dates.map(dateLabel).join("\n") + "\nFull-day reservations.",
-    subject: subject + ": " + spotLabel(details.spot),
-    message: "<div style=\"font-family:Arial,Helvetica,sans-serif;color:#233845;line-height:1.5;\">" +
-      greeting + "<p>Your parking reservation " + verb + ".</p>" +
-      "<p><strong>" + htmlEscape(spotLabel(details.spot)) + "</strong></p>" +
-      countLine +
-      "<p style=\"font-size:12px;color:#687783;\">" + LOCATION_KEY + "</p>" +
-      "<p>View the current schedule or manage reservations in the parking app.</p></div>"
+    label, subject,
+    text: (greeting ? greeting + "\n\n" : "") + "Your parking reservation is " + verb + ".\n" +
+      spotLabel(details.spot) + "\n" + dateText + "\n" + period + "\n" + LOCATION_KEY,
+    message: frame(label, body)
+  };
+}
+
+async function createReport(env, now = new Date()) {
+  const days = nextWorkWeek(now);
+  const start = days[0].date, end = days[4].date;
+  const result = await env.DB.prepare(
+    "SELECT booking_date AS date, spot, period, owner_name AS name FROM reservations " +
+    "WHERE booking_date BETWEEN ? AND ? ORDER BY booking_date, spot"
+  ).bind(start, end).all();
+  const lookup = new Map();
+  for (const row of result.results || []) {
+    const prefix = row.date + "/" + row.spot + "/";
+    const periods = !row.period || row.period === "full" ? ["am", "pm"] : [row.period];
+    for (const period of periods) lookup.set(prefix + period, row.name || "Reserved");
+  }
+  const capacity = SPOTS.length * days.length * 2;
+  const available = capacity - lookup.size;
+  const summary = available + " of " + capacity + " half-day slots available";
+  const body = days.map(day => {
+    const rows = SPOTS.map(spot => {
+      const slots = ["am", "pm"].map(period => {
+        const name = lookup.get(day.date + "/" + spot + "/" + period);
+        const status = name ? "Reserved · " + name : "Available";
+        return '<td style="padding:8px 6px;border-bottom:1px solid ' + LINE + ';font-size:14px;color:' +
+          (name ? INK : GREEN) + ';vertical-align:top;"><strong>' + (period === "am" ? "AM" : "PM") +
+          '</strong><br>' + htmlEscape(status) + '</td>';
+      }).join("");
+      return '<tr><th scope="row" style="padding:8px 6px;border-bottom:1px solid ' + LINE +
+        ';text-align:left;font-size:14px;color:' + NAVY + ';vertical-align:top;">' + spotLabel(spot) + '</th>' + slots + '</tr>';
+    }).join("");
+    return '<div style="margin:18px 0 6px;background:' + NAVY + ';color:#ffffff;padding:9px 10px;font-size:17px;font-weight:bold;">' +
+      htmlEscape(dateLabel(day.date)) + '</div><table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">' +
+      '<tbody>' + rows + '</tbody></table>';
+  }).join("");
+  const text = days.map(day => dateLabel(day.date) + ": " + SPOTS.map(spot => spotLabel(spot) + " " +
+    ["am", "pm"].map(period => (period === "am" ? "AM" : "PM") + ": " +
+      (lookup.get(day.date + "/" + spot + "/" + period) || "Available")).join(", ")).join("; ")).join("\n");
+  return {
+    start, end, total: lookup.size, label: dateLabel(start) + " to " + dateLabel(end),
+    subject: "Week of " + Number(start.slice(5, 7)) + "/" + Number(start.slice(8, 10)) + ": League Parking Details",
+    text: summary + "\n\n" + text + "\n" + LOCATION_KEY + " AM: 8 AM–noon. PM: noon–5 PM.",
+    message: frame("Weekly parking schedule", '<div style="font-size:20px;font-weight:bold;color:' + NAVY + ';">' +
+      htmlEscape(summary) + '</div><div style="font-size:14px;color:' + MUTED + ';">' +
+      htmlEscape(dateLabel(start) + " to " + dateLabel(end)) + '<br>AM: 8 AM–noon · PM: noon–5 PM</div>' +
+      body + '<p style="font-size:14px;color:' + MUTED + ';">' + LOCATION_KEY + ' Availability may change.</p>')
   };
 }
 
@@ -166,7 +176,7 @@ async function submitDispatcher(env, recipient, report, recipientType = "staff")
     from: { email: SENDER, name: "League Parking" },
     to: value,
     subject: report.subject,
-    html: report.message + '<p><a href="' + APP + '">Open parking reservations</a></p>',
+    html: report.message,
     text: report.text + "\n\nOpen parking reservations: " + APP
   });
   if (!result?.messageId) throw new Error("Cloudflare did not return a message ID.");

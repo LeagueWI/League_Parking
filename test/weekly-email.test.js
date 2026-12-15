@@ -53,8 +53,8 @@ test("cancellation notice uses P3 label and describes the recurring date range",
   assert.equal(message.subject, "Recurring parking reservation canceled: P3 · Space 44");
   assert.match(message.message, /P3 · Space 44/);
   assert.match(message.message, /one level below P2/);
-  assert.match(message.message, /2 full-day dates are included/);
-  assert.match(message.message, /Monday/);
+  assert.match(message.message, /2 dates, from/);
+  assert.match(message.message, /Mon, Dec 14/);
 });
 
 test("all five spaces use concise level labels in reservation notices", () => {
@@ -66,7 +66,8 @@ test("all five spaces use concise level labels in reservation notices", () => {
   for (const [spot, label] of expected) {
     const message = buildReservationNotice("confirmation", { spot, dates: ["2026-12-14"] });
     assert.ok(message.subject.endsWith(label), message.subject);
-    assert.ok(message.message.includes("<strong>" + label + "</strong>"), label);
+    assert.ok(message.message.includes(label), label);
+    assert.match(message.message, /YOUR SPACE/);
   }
 });
 

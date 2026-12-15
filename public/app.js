@@ -85,18 +85,34 @@ async function loadReservations() {
 }
 
 
+const periodLabels = { full: "Full day", am: "Morning", pm: "Afternoon" };
+function bookingsFor(date, spot) {
+  return state.reservations.filter(r => r.date === date && Number(r.spot) === Number(spot));
+}
+function matchesPeriod(booking, period) {
+  const actual = booking.period || "full";
+  return period === "full" || actual === "full" || actual === period;
+}
 function renderParkingMap() {
   const date = state.selectedDate;
-  const bookings = new Map(state.reservations.filter((r) => r.date === date).map((r) => [Number(r.spot), r]));
+  const period = el("map-period").value;
   for (const spot of spots) {
     const button = document.querySelector('[data-map-spot="' + spot + '"]');
-    const booking = bookings.get(spot);
-    button.classList.toggle("is-reserved", Boolean(booking));
-    button.classList.toggle("is-available", !booking);
-    button.dataset.bookingId = booking?.id || "";
-    button.dataset.seriesId = booking?.seriesId || "";
-    button.querySelector(".parking-status").textContent = booking ? booking.ownerName : "Available";
-    button.setAttribute("aria-label", spotLabel(spot) + ": " + (booking ? "reserved by " + booking.ownerName + ". Select to cancel." : "available. Select to reserve."));
+    const bookings = bookingsFor(date, spot);
+    const matching = bookings.filter(r => matchesPeriod(r, period));
+    const partial = period === "full" && matching.length > 0 && !matching.some(r => (r.period || "full") === "full");
+    const status = partial
+      ? ["am", "pm"].map(p => (p === "am" ? "AM" : "PM") + (bookings.some(r => matchesPeriod(r, p)) ? " reserved" : " available")).join(" · ")
+      : matching.length ? "Reserved" : "Available";
+    button.classList.toggle("is-reserved", matching.length > 0 && !partial);
+    button.classList.toggle("is-partial", partial);
+    button.classList.toggle("is-available", matching.length === 0);
+    button.dataset.bookingId = !partial && matching.length ? matching[0].id : "";
+    button.dataset.seriesId = !partial && matching.length ? matching[0].seriesId || "" : "";
+    button.dataset.partial = String(partial);
+    button.querySelector(".parking-status").textContent = status;
+    button.setAttribute("aria-label", spotLabel(spot) + ", " + periodLabels[period] + ": " + status +
+      (partial ? ". Select a half day to manage." : matching.length ? ". Select to cancel." : ". Select to reserve."));
   }
 }
 
@@ -117,6 +133,11 @@ async function clickMapSpot(event) {
   if (!button) return;
   const spot = Number(button.dataset.mapSpot);
   const date = state.selectedDate;
+  if (button.dataset.partial === "true") {
+    el("map-period").focus();
+    showNotice("This space has a half-day reservation. Choose Morning or Afternoon above to view or manage it.");
+    return;
+  }
   if (button.dataset.bookingId) {
     const name = button.querySelector(".parking-status").textContent;
     if (button.dataset.seriesId) {
@@ -132,11 +153,10 @@ async function clickMapSpot(event) {
     showNotice("Past dates cannot be reserved.", true);
     return;
   }
-  setSelectedDate(date, spot);
+  setSelectedDate(date, spot, el("map-period").value);
 }
 
 function renderSchedule(first, last) {
-  const bySlot = new Map(state.reservations.map((reservation) => [reservation.date + "-" + reservation.spot, reservation]));
   const today = toIsoDate(new Date());
   const rows = [];
   for (let day = 1; day <= last.getDate(); day += 1) {
@@ -145,22 +165,25 @@ function renderSchedule(first, last) {
     const label = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(date);
     const isToday = iso === today;
     const cells = spots.map((spot) => {
-      const booking = bySlot.get(iso + "-" + spot);
-      if (!booking) {
-        const disabled = iso < today ? " disabled aria-disabled=\"true\" title=\"Past dates cannot be reserved\"" : "";
-        const buttonLabel = iso < today ? "Past" : "Reserve";
-        return "<td><button type=\"button\" class=\"reserve-button\"" + disabled + " data-reserve-date=\"" + iso + "\" data-reserve-spot=\"" + spot + "\">" + buttonLabel + "</button></td>";
-      }
-      const canCancel = true;
-      const ownClass = "";
-      let actions = "";
-      if (canCancel) {
-        actions += "<button type=\"button\" class=\"cancel-button\" data-cancel-id=\"" + escapeHtml(booking.id) + "\" data-cancel-spot=\"" + spot + "\">Cancel date</button>";
-        if (booking.seriesId) {
-          actions += "<button type=\"button\" class=\"cancel-button\" data-cancel-series=\"" + escapeHtml(booking.seriesId) + "\" data-cancel-spot=\"" + spot + "\">Series</button>";
+      const bookings = bookingsFor(iso, spot);
+      const full = bookings.find(r => (r.period || "full") === "full");
+      const periods = full ? ["full"] : ["am", "pm"];
+      const content = periods.map(period => {
+        const booking = full || bookings.find(r => r.period === period);
+        const title = periodLabels[period];
+        if (!booking) {
+          const disabled = iso < today ? ' disabled title="Past dates cannot be reserved"' : "";
+          return '<button type="button" class="reserve-button"' + disabled + ' data-reserve-date="' + iso +
+            '" data-reserve-spot="' + spot + '" data-period="' + period + '">' + title + (iso < today ? " · Past" : " · Reserve") + '</button>';
         }
-      }
-      return "<td><div class=\"reservation-chip" + ownClass + "\"><span>" + escapeHtml(booking.ownerName) + "</span><span class=\"booking-actions\">" + actions + "</span></div></td>";
+        let actions = '<button type="button" class="cancel-button" data-cancel-id="' + escapeHtml(booking.id) +
+          '" data-cancel-spot="' + spot + '">Cancel date</button>';
+        if (booking.seriesId) actions += '<button type="button" class="cancel-button" data-cancel-series="' +
+          escapeHtml(booking.seriesId) + '" data-cancel-spot="' + spot + '">Series</button>';
+        return '<div class="reservation-chip"><span><strong>' + title + '</strong> · ' + escapeHtml(booking.ownerName) +
+          '</span><span class="booking-actions">' + actions + '</span></div>';
+      }).join("");
+      return '<td><div class="slot-stack">' + content + '</div></td>';
     }).join("");
     rows.push("<tr><td class=\"date-cell\">" + label + (isToday ? "<small>Today</small>" : "") + "</td>" + cells + "</tr>");
   }
@@ -182,9 +205,10 @@ function setMode(mode) {
   submitButton.textContent = weekly ? "Reserve recurring dates" : "Reserve space";
 }
 
-function setSelectedDate(date, spot) {
+function setSelectedDate(date, spot, period = "full") {
   el("start-date").value = date;
   el("spot").value = String(spot);
+  el("booking-period").value = period;
   if (state.mode === "weekly") el("end-date").value = el("end-date").value || date;
   el("booking-heading").scrollIntoView({ behavior: "smooth", block: "center" });
   el("start-date").focus({ preventScroll: true });
@@ -200,6 +224,7 @@ async function submitBooking(event) {
     ownerName: el("owner-name").value,
     ownerEmail: el("owner-email").value,
     spot: Number(el("spot").value),
+    period: el("booking-period").value,
     startDate: el("start-date").value,
     endDate: state.mode === "weekly" ? el("end-date").value : el("start-date").value,
     weekdays
@@ -264,7 +289,7 @@ async function cancelSeries(id, spot) {
 async function handleDocumentClick(event) {
   const reserve = event.target.closest("[data-reserve-date]");
   if (reserve) {
-    setSelectedDate(reserve.dataset.reserveDate, reserve.dataset.reserveSpot);
+    setSelectedDate(reserve.dataset.reserveDate, reserve.dataset.reserveSpot, reserve.dataset.period);
     return;
   }
   const cancel = event.target.closest("[data-cancel-id]");
@@ -300,6 +325,7 @@ document.querySelectorAll(".mode-button").forEach((button) => button.addEventLis
 form.addEventListener("submit", submitBooking);
 scheduleBody.addEventListener("click", handleDocumentClick);
 document.querySelector(".parking-map-card").addEventListener("click", clickMapSpot);
+el("map-period").addEventListener("change", renderParkingMap);
 el("map-date").addEventListener("change", async (event) => {
   try { await changeMapDate(event.target.value); } catch (error) { showNotice(error.message, true); }
 });
@@ -311,10 +337,14 @@ el("month-toggle").addEventListener("click", () => {
 });
 el("previous-month").addEventListener("click", async () => {
   state.currentMonth = new Date(state.currentMonth.getFullYear(), state.currentMonth.getMonth() - 1, 1);
+  state.selectedDate = toIsoDate(state.currentMonth);
+  el("map-date").value = state.selectedDate;
   await loadReservations();
 });
 el("next-month").addEventListener("click", async () => {
   state.currentMonth = new Date(state.currentMonth.getFullYear(), state.currentMonth.getMonth() + 1, 1);
+  state.selectedDate = toIsoDate(state.currentMonth);
+  el("map-date").value = state.selectedDate;
   await loadReservations();
 });
 notice.addEventListener("click", clearNotice);

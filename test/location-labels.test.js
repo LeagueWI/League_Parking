@@ -22,8 +22,8 @@ test("all five spaces are interactive stalls with consistent availability states
     assert.match(html, new RegExp(`class="parking-spot[^\"]*" data-map-spot="${spot}"`));
   }
   assert.match(app, /querySelector\("\.parking-map-card"\)\.addEventListener\("click", clickMapSpot\)/);
-  assert.match(app, /button\.classList\.toggle\("is-available", !booking\)/);
-  assert.match(app, /button\.classList\.toggle\("is-reserved", Boolean\(booking\)\)/);
+  assert.match(app, /button\.classList\.toggle\("is-available", matching.length === 0\)/);
+  assert.match(app, /button\.classList\.toggle\("is-reserved", matching.length > 0 && !partial\)/);
   assert.match(styles, /\.additional-stall \{ position: relative; inset: auto;/);
   assert.match(styles, /\.parking-spot\.is-available/);
   assert.match(styles, /\.parking-spot\.is-reserved/);
