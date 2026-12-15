@@ -1,3 +1,4 @@
+import { reservationCalendar } from "./calendar.js";
 import { PARKING_SPOTS, periodLabel } from "./booking-rules.js";
 
 // Individual notices and weekly distribution have separate delivery gates.
@@ -91,7 +92,8 @@ export function buildReservationNotice(type, details) {
     ';border-left:5px solid ' + GOLD + ';padding:14px;color:' + NAVY + ';">' +
     '<div style="font-size:22px;font-weight:bold;">' + htmlEscape(spotLabel(details.spot)) + '</div>' +
     '<div style="font-size:16px;">' + htmlEscape(dateText) + '</div><div style="font-size:16px;">' +
-    htmlEscape(period) + '</div></td></tr></table>' + parkingVisual(details.spot, type === "cancellation");
+    htmlEscape(period) + '</div></td></tr></table>' + parkingVisual(details.spot, type === "cancellation") +
+    (type === "confirmation" && details.calendarEvents?.length ? '<p style="font-size:14px;">Your calendar file is attached (.ics).</p>' : "");
   return {
     label, subject,
     text: (greeting ? greeting + "\n\n" : "") + "Your parking reservation is " + verb + ".\n" +
@@ -177,6 +179,7 @@ async function submitDispatcher(env, recipient, report, recipientType = "staff")
     to: value,
     subject: report.subject,
     html: report.message,
+    ...(report.attachments ? { attachments: report.attachments } : {}),
     text: report.text + "\n\nOpen parking reservations: " + APP
   });
   if (!result?.messageId) throw new Error("Cloudflare did not return a message ID.");
@@ -189,6 +192,13 @@ export async function sendReservationNotice(env, recipient, details) {
     return { submitted: false, skipped: true };
   }
   const report = buildReservationNotice(details.type, details);
+  if (details.type === "confirmation" && details.calendarEvents?.length) {
+    report.text += "\nYour calendar file is attached (.ics).";
+    report.attachments = [{
+      content: btoa(Array.from(new TextEncoder().encode(reservationCalendar({ spot: details.spot, period: details.period, events: details.calendarEvents })), byte => String.fromCharCode(byte)).join("")),
+      filename: "league-parking.ics", type: "text/calendar; charset=utf-8", disposition: "attachment"
+    }];
+  }
   const messageId = await submitDispatcher(env, recipient, report, "reservation");
   return { submitted: true, deliveryConfirmed: false, messageId };
 }
@@ -262,4 +272,20 @@ export async function scheduledParkingEmail(controller, env) {
       .bind(report.start).run();
     throw error;
   }
+}
+
+export async function weeklyPreview(now = new Date()) {
+  const days = nextWorkWeek(now);
+  const samples = [
+    { date: days[0].date, spot: 18, period: "full", name: "Sample reservation" },
+    { date: days[0].date, spot: 42, period: "am", name: "Sample reservation" },
+    { date: days[2].date, spot: 44, period: "pm", name: "Sample reservation" },
+    { date: days[3].date, spot: 19, period: "full", name: "Sample reservation" }
+  ];
+  const report = await createReport({ DB: { prepare() {
+    return { bind() { return this; }, async all() { return { results: samples }; } };
+  } } }, now);
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Weekly parking email preview</title></head><body style="margin:0;">' +
+    '<p style="margin:0;padding:12px;background:#19286B;color:#fff;font:16px Arial,sans-serif;text-align:center;">Weekly email preview · Sample data only · No email sent</p>' +
+    report.message + '</body></html>';
 }

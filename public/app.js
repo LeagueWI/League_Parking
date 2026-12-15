@@ -215,6 +215,14 @@ function setSelectedDate(date, spot, period = "full") {
   el("start-date").focus({ preventScroll: true });
 }
 
+let calendarUrl;
+function offerCalendar(calendar) {
+  if (calendarUrl) URL.revokeObjectURL(calendarUrl);
+  calendarUrl = URL.createObjectURL(new Blob([calendar], { type: "text/calendar;charset=utf-8" }));
+  el("calendar-link").href = calendarUrl;
+  el("calendar-download").hidden = false;
+}
+
 async function submitBooking(event) {
   event.preventDefault();
   clearNotice();
@@ -233,6 +241,7 @@ async function submitBooking(event) {
   submitButton.disabled = true;
   try {
     const result = await api("/api/reservations", { method: "POST", body: JSON.stringify(payload) });
+    if (result.calendar) offerCalendar(result.calendar);
     form.reset();
     setMode("single");
     const emailMessage = result.emailNoticeSubmitted

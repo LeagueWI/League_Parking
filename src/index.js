@@ -1,4 +1,5 @@
-import { isValidEmailAddress, sendParkingEmail, scheduledParkingEmail, sendReservationNotice } from "./weekly-email.js";
+import { reservationCalendar } from "./calendar.js";
+import { isValidEmailAddress, sendParkingEmail, scheduledParkingEmail, sendReservationNotice, weeklyPreview } from "./weekly-email.js";
 import { currentDateInTimeZone, dateRange, isValidDate, isValidSpot, RESERVATION_PERIODS } from "./booking-rules.js";
 
 const MAX_QUERY_DAYS = 93;
@@ -100,10 +101,12 @@ async function createReservation(request, env) {
       "INSERT INTO recurring_series (id, owner_email, owner_name, spot, starts_on, ends_on, weekdays, period) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
     ).bind(seriesId, ownerEmail, ownerName, spot, start, end, JSON.stringify([...new Set(weekdays)].sort()), period));
   }
-  for (const date of dates) {
+  const calendarEvents = dates.map(date => ({ id: crypto.randomUUID(), date }));
+  for (const event of calendarEvents) {
+    const { id, date } = event;
     statements.push(env.DB.prepare(
       "INSERT INTO reservations (id, series_id, spot, booking_date, owner_email, owner_name, period) VALUES (?, ?, ?, ?, ?, ?, ?)"
-    ).bind(crypto.randomUUID(), seriesId, spot, date, ownerEmail, ownerName, period));
+    ).bind(id, seriesId, spot, date, ownerEmail, ownerName, period));
   }
   try {
     await env.DB.batch(statements);
@@ -114,9 +117,10 @@ async function createReservation(request, env) {
     throw error;
   }
   const emailNotice = await trySendNotice(env, ownerEmail, {
-    type: "confirmation", ownerName, spot, period, dates
+    type: "confirmation", ownerName, spot, period, dates, calendarEvents
   });
   return json({
+    calendar: reservationCalendar({ spot, period, events: calendarEvents }),
     saved: dates.length,
     spot,
     period,
@@ -189,6 +193,12 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     try {
+      if (request.method === "GET" && url.pathname === "/api/preview/weekly") {
+        return new Response(await weeklyPreview(), { headers: {
+          "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        } });
+      }
       if (url.pathname === "/api/internal/test-parking-email") {
         if (request.method !== "POST") return errorJson("Method not allowed.", 405);
         const expected = String(env.PARKING_EMAIL_TEST_TOKEN || "");
