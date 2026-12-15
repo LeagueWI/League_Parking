@@ -119,12 +119,22 @@ async function createReport(env, now = new Date()) {
   const available = capacity - lookup.size;
   const summary = available + " of " + capacity + " half-day slots available";
   // One row per space and one column per weekday. Each cell describes availability.
-  function availablePeriod(date, spot) {
+  const cell = "border:1px solid " + LINE + ";padding:7px 2px;text-align:center;font-size:13px;line-height:1.25;";
+  const openStyle = "background:#E4F2E7;color:" + GREEN + ";";
+  const reservedStyle = "background:#E2E8F0;color:" + MUTED + ";";
+  function availabilityCell(date, spot) {
     const am = !lookup.has(date + "/" + spot + "/am");
     const pm = !lookup.has(date + "/" + spot + "/pm");
-    return am && pm ? "Full" : am ? "AM" : pm ? "PM" : "Booked";
+    if (am === pm) {
+      return '<td style="' + cell + (am ? openStyle : reservedStyle) +
+        'font-weight:bold;padding:14px 2px;">' + (am ? "Available" : "Reserved") + '</td>';
+    }
+    const half = (period, open) => '<tr><td style="text-align:center;font-size:12px;line-height:1.25;padding:4px 1px;font-weight:bold;' +
+      (open ? openStyle : reservedStyle) + '">' + period + (open ? "" : " reserved") + '</td></tr>';
+    return '<td style="border:1px solid ' + LINE + ';padding:0;vertical-align:middle;">' +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">' +
+      half("AM", am) + half("PM", pm) + '</table></td>';
   }
-  const cell = "border:1px solid " + LINE + ";padding:7px 2px;text-align:center;font-size:13px;line-height:1.25;";
   const headings = days.map(day => {
     const short = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "numeric", day: "numeric" })
       .format(new Date(day.date + "T00:00:00Z"));
@@ -132,20 +142,14 @@ async function createReport(env, now = new Date()) {
       day.day.slice(0, 3) + '<br><span style="font-weight:normal;">' + short + '</span></th>';
   }).join("");
   const rows = SPOTS.map(spot => {
-    const cells = days.map(day => {
-      const status = availablePeriod(day.date, spot);
-      const background = status === "Booked" ? "#E2E8F0" : status === "Full" ? "#E4F2E7" : "#FFF2D0";
-      const color = status === "Booked" ? MUTED : status === "Full" ? GREEN : "#624100";
-      return '<td style="' + cell + 'background:' + background + ';color:' + color + ';font-weight:bold;">' +
-        status + '</td>';
-    }).join("");
+    const cells = days.map(day => availabilityCell(day.date, spot)).join("");
     return '<tr><th scope="row" style="' + cell + 'text-align:left;padding-left:5px;background:' + PALE +
       ';color:' + NAVY + ';">' + htmlEscape(spotLabel(spot)) + '</th>' + cells + '</tr>';
   }).join("");
   const body = '<table aria-label="Parking availability by space and weekday" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;table-layout:fixed;margin-top:12px;">' +
     '<thead><tr><th scope="col" style="' + cell + 'background:' + NAVY + ';color:#ffffff;">Space</th>' + headings +
     '</tr></thead><tbody>' + rows + '</tbody></table>' +
-    '<p style="font-size:13px;line-height:1.5;color:' + MUTED + ';margin:10px 0 0;"><strong>Available:</strong> Full = all day · AM = 8 AM to noon · PM = noon to 5 PM. <strong>Booked</strong> = unavailable.</p>';
+    '<p style="font-size:13px;line-height:1.5;color:' + MUTED + ';margin:10px 0 0;"><strong>Green</strong> = available · <strong>Gray</strong> = reserved. AM: 8 AM to noon · PM: noon to 5 PM.</p>';
   const text = days.map(day => dateLabel(day.date) + ": " + SPOTS.map(spot => spotLabel(spot) + " " +
     ["am", "pm"].map(period => (period === "am" ? "AM" : "PM") + ": " +
       (lookup.get(day.date + "/" + spot + "/" + period) || "Available")).join(", ")).join("; ")).join("\n");

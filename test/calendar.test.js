@@ -35,9 +35,11 @@ test("weekly preview uses sample data without sending or reading reservations", 
   const html = await weeklyPreview(new Date("2026-12-15T18:00:00Z"));
   assert.match(html, /Sample data only · No email sent/);
   assert.match(html, /Weekly parking schedule/);
-  assert.match(html, /Available:/);
-  assert.match(html, /Booked/);
-  assert.match(html, />Full<|>AM<|>PM</);
+  assert.match(html, />Available</);
+  assert.match(html, /Reserved/);
+  assert.match(html, /AM reserved/);
+  assert.match(html, /PM reserved/);
+  assert.match(html, />Available<|>AM<|>PM</);
   assert.doesNotMatch(html, /Sample reservation/);
   assert.equal((html.match(/scope="row"/g) || []).length, 5);
   assert.equal((html.match(/scope="col"/g) || []).length, 6);
