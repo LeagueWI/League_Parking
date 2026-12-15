@@ -110,6 +110,7 @@ function renderParkingMap() {
     button.dataset.bookingId = !partial && matching.length ? matching[0].id : "";
     button.dataset.seriesId = !partial && matching.length ? matching[0].seriesId || "" : "";
     button.dataset.partial = String(partial);
+    button.dataset.bookingName = !partial && matching.length ? matching[0].ownerName : "";
     button.querySelector(".parking-status").textContent = status;
     button.setAttribute("aria-label", spotLabel(spot) + ", " + periodLabels[period] + ": " + status +
       (partial ? ". Select a half day to manage." : matching.length ? ". Select to cancel." : ". Select to reserve."));
@@ -139,7 +140,7 @@ async function clickMapSpot(event) {
     return;
   }
   if (button.dataset.bookingId) {
-    const name = button.querySelector(".parking-status").textContent;
+    const name = button.dataset.bookingName || "another user";
     if (button.dataset.seriesId) {
       const action = window.prompt(spotLabel(spot) + " is reserved by " + name + ". Enter 1 to cancel only " + date + ", or 2 to cancel the entire recurring series. Select Cancel to keep the booking.");
       if (action === "1") await cancelOne(button.dataset.bookingId, spot);

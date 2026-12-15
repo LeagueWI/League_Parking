@@ -55,21 +55,21 @@ function frame(title, body) {
     '<a href="' + APP + '" style="color:' + NAVY + ';font-weight:bold;text-decoration:underline;">Open parking reservations</a>' +
     '<br>Check the app for the latest schedule.</td></tr></table></td></tr></table>';
 }
-function stall(spot, selected) {
+function stall(spot, selected, canceled = false) {
   const active = Number(spot) === Number(selected);
   return '<td width="33%" valign="top" style="padding:3px;">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:12px 2px;border:2px solid ' +
     (active ? NAVY : LINE) + ';background:' + (active ? GOLD : PALE) + ';color:' + NAVY + ';">' +
     '<div style="font-size:12px;font-weight:bold;">' + (Number(spot) === 44 ? "P3" : "P2") + '</div>' +
     '<div style="font-size:24px;font-weight:bold;">' + spot + '</div>' +
-    '<div style="font-size:12px;font-weight:bold;">' + (active ? "YOUR SPACE" : "&nbsp;") + '</div></td></tr></table></td>';
+    '<div style="font-size:12px;font-weight:bold;">' + (active ? (canceled ? "CANCELED" : "YOUR SPACE") : "&nbsp;") + '</div></td></tr></table></td>';
 }
-function parkingVisual(spot) {
+function parkingVisual(spot, canceled = false) {
   return '<div style="font-size:18px;font-weight:bold;color:' + NAVY + ';margin:16px 0 5px;">Parking spaces</div>' +
     '<div style="font-size:14px;color:' + MUTED + ';">P2 · Spaces 20, 19, 18</div>' +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' + [20,19,18].map(n => stall(n,spot)).join("") + '</tr></table>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' + [20,19,18].map(n => stall(n,spot,canceled)).join("") + '</tr></table>' +
     '<div style="font-size:14px;color:' + MUTED + ';margin-top:8px;">Additional spaces by level</div>' +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' + [42,44].map(n => stall(n,spot)).join("") + '</tr></table>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' + [42,44].map(n => stall(n,spot,canceled)).join("") + '</tr></table>' +
     '<div style="font-size:13px;color:' + MUTED + ';margin-top:8px;">' + LOCATION_KEY + ' Spaces 42 and 44 are shown separately, not in their physical positions.</div>';
 }
 
@@ -86,12 +86,12 @@ export function buildReservationNotice(type, details) {
   const dateText = recurring ? dates.length + " dates, from " + first + " to " + last : first;
   const greeting = details.ownerName ? "Hello " + details.ownerName + "," : "";
   const body = (greeting ? '<p style="margin:0 0 12px;">' + htmlEscape(greeting) + '</p>' : "") +
-    '<p style="margin:0 0 12px;">Your parking reservation is ' + verb + '.</p>' +
+    '<p style="margin:0 0 12px;">Your parking reservation ' + (type === "confirmation" ? "is confirmed." : "has been canceled.") + '</p>' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:' + PALE +
     ';border-left:5px solid ' + GOLD + ';padding:14px;color:' + NAVY + ';">' +
     '<div style="font-size:22px;font-weight:bold;">' + htmlEscape(spotLabel(details.spot)) + '</div>' +
     '<div style="font-size:16px;">' + htmlEscape(dateText) + '</div><div style="font-size:16px;">' +
-    htmlEscape(period) + '</div></td></tr></table>' + parkingVisual(details.spot);
+    htmlEscape(period) + '</div></td></tr></table>' + parkingVisual(details.spot, type === "cancellation");
   return {
     label, subject,
     text: (greeting ? greeting + "\n\n" : "") + "Your parking reservation is " + verb + ".\n" +
