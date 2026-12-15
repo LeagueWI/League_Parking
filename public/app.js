@@ -177,9 +177,11 @@ function renderSchedule(first, last) {
           return '<button type="button" class="reserve-button"' + disabled + ' data-reserve-date="' + iso +
             '" data-reserve-spot="' + spot + '" data-period="' + period + '">' + title + (iso < today ? " · Past" : " · Reserve") + '</button>';
         }
-        let actions = '<button type="button" class="cancel-button" data-cancel-id="' + escapeHtml(booking.id) +
+        let actions = '<a class="calendar-action" target="_blank" rel="noopener" href="/api/calendar/reservation/' + encodeURIComponent(booking.id) + '">Calendar</a>' +
+          '<button type="button" class="cancel-button" data-cancel-id="' + escapeHtml(booking.id) +
           '" data-cancel-spot="' + spot + '">Cancel date</button>';
-        if (booking.seriesId) actions += '<button type="button" class="cancel-button" data-cancel-series="' +
+        if (booking.seriesId) actions += '<a class="calendar-action" target="_blank" rel="noopener" href="/api/calendar/series/' + encodeURIComponent(booking.seriesId) + '">Series calendar</a>' +
+          '<button type="button" class="cancel-button" data-cancel-series="' +
           escapeHtml(booking.seriesId) + '" data-cancel-spot="' + spot + '">Series</button>';
         return '<div class="reservation-chip"><span><strong>' + title + '</strong> · ' + escapeHtml(booking.ownerName) +
           '</span><span class="booking-actions">' + actions + '</span></div>';
@@ -215,11 +217,8 @@ function setSelectedDate(date, spot, period = "full") {
   el("start-date").focus({ preventScroll: true });
 }
 
-let calendarUrl;
-function offerCalendar(calendar) {
-  if (calendarUrl) URL.revokeObjectURL(calendarUrl);
-  calendarUrl = URL.createObjectURL(new Blob([calendar], { type: "text/calendar;charset=utf-8" }));
-  el("calendar-link").href = calendarUrl;
+function offerCalendar(path) {
+  el("calendar-link").href = path;
   el("calendar-download").hidden = false;
 }
 
@@ -241,7 +240,7 @@ async function submitBooking(event) {
   submitButton.disabled = true;
   try {
     const result = await api("/api/reservations", { method: "POST", body: JSON.stringify(payload) });
-    if (result.calendar) offerCalendar(result.calendar);
+    if (result.calendarUrl) offerCalendar(result.calendarUrl);
     form.reset();
     setMode("single");
     const emailMessage = result.emailNoticeSubmitted

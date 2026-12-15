@@ -50,3 +50,36 @@ export function reservationCalendar({ spot, period = "full", events }, now = new
   lines.push("END:VCALENDAR");
   return lines.map(fold).join("\r\n") + "\r\n";
 }
+
+export function calendarPath(id, series = false) {
+  return "/api/calendar/" + (series ? "series/" : "reservation/") + encodeURIComponent(id);
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+export function calendarPreview({ spot, period, events }, path) {
+  const hours = HOURS[period] || HOURS.full;
+  const location = (Number(spot) === 44 ? "P3" : "P2") + " · Space " + Number(spot);
+  const rows = events.map(event => {
+    const label = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" })
+      .format(new Date(event.date + "T00:00:00Z"));
+    const query = new URLSearchParams({ action: "TEMPLATE", text: "League Parking: " + location,
+      dates: localHourToUtc(event.date, hours[0]) + "/" + localHourToUtc(event.date, hours[1]),
+      details: "Parking reservation. View or manage in the app: " + APP, location });
+    const utcIso = hour => localHourToUtc(event.date, hour).replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, "$1-$2-$3T$4:$5:$6Z");
+    const outlook = new URLSearchParams({ path: "/calendar/action/compose", rru: "addevent", subject: "League Parking: " + location,
+      startdt: utcIso(hours[0]), enddt: utcIso(hours[1]), body: "Parking reservation: " + APP, location });
+    return '<li><span>' + escapeHtml(label) + '</span> <a href="https://calendar.google.com/calendar/render?' +
+      escapeHtml(query.toString()) + '" target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>' +
+      '<a href="https://outlook.office.com/calendar/0/deeplink/compose?' + escapeHtml(outlook.toString()) +
+      '" target="_blank" rel="noopener noreferrer">Add to Outlook</a></li>';
+  }).join("");
+  const time = period === "am" ? "8 AM to noon" : period === "pm" ? "Noon to 5 PM" : "8 AM to 5 PM";
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>Parking calendar | League Parking</title><style>body{font:16px/1.5 Arial,sans-serif;color:#18233b;background:#f1f5f9;margin:0;padding:16px}main{max-width:600px;margin:24px auto;background:white;border-radius:12px;overflow:hidden}header{background:#19286b;color:white;padding:20px;border-bottom:5px solid #fdb714}section{padding:20px}h1{font-size:26px;margin:4px 0}a{color:#19286b} .download{display:inline-block;background:#19286b;color:white;padding:12px 16px;border-radius:6px;font-weight:bold}li{margin:12px 0}li a{display:block}p{margin:8px 0}</style></head><body><main><header>LEAGUE PARKING<h1>Parking calendar</h1></header><section><h2>' +
+    escapeHtml(location) + '</h2><p>' + escapeHtml(time) + ' Central time</p><p><a class="download" href="' +
+    escapeHtml(path + "/download") + '">Download calendar file (.ics)</a></p><p>Open the file with Apple Calendar, Outlook, or another calendar app. Or add each date directly using the links below. Times shown are Central.</p><ul>' +
+    rows + '</ul><p><a href="/">Return to parking reservations</a></p></section></main></body></html>';
+}

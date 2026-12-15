@@ -1,4 +1,4 @@
-import { reservationCalendar } from "./calendar.js";
+import { calendarPath, calendarPreview, reservationCalendar } from "./calendar.js";
 import { isValidEmailAddress, sendParkingEmail, scheduledParkingEmail, sendReservationNotice, weeklyPreview } from "./weekly-email.js";
 import { currentDateInTimeZone, dateRange, isValidDate, isValidSpot, RESERVATION_PERIODS } from "./booking-rules.js";
 
@@ -117,10 +117,11 @@ async function createReservation(request, env) {
     throw error;
   }
   const emailNotice = await trySendNotice(env, ownerEmail, {
-    type: "confirmation", ownerName, spot, period, dates, calendarEvents
+    type: "confirmation", ownerName, spot, period, dates, calendarEvents, seriesId
   });
   return json({
     calendar: reservationCalendar({ spot, period, events: calendarEvents }),
+    calendarUrl: calendarPath(seriesId || calendarEvents[0].id, Boolean(seriesId)),
     saved: dates.length,
     spot,
     period,
@@ -187,12 +188,32 @@ function matchRoute(pathname, expression) {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+async function serveCalendar(env, kind, id, download) {
+  if (!/^[a-zA-Z0-9-]{1,80}$/.test(id)) return errorJson("Calendar not found.", 404);
+  const column = kind === "series" ? "series_id" : "id";
+  const result = await env.DB.prepare(
+    "SELECT id, spot, period, booking_date AS date FROM reservations WHERE " + column + " = ? ORDER BY booking_date"
+  ).bind(id).all();
+  const rows = result.results || [];
+  if (!rows.length) return errorJson("This reservation is no longer active.", 404);
+  const details = { spot: rows[0].spot, period: rows[0].period || "full", events: rows.map(({ id, date }) => ({ id, date })) };
+  const headers = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
+  if (download) return new Response(reservationCalendar(details), { headers: { ...headers,
+    "content-type": "text/calendar; charset=utf-8", "content-disposition": 'attachment; filename="league-parking.ics"' } });
+  return new Response(calendarPreview(details, calendarPath(id, kind === "series")), { headers: { ...headers,
+    "content-type": "text/html; charset=utf-8", "referrer-policy": "no-referrer" } });
+}
+
 export default {
   scheduled: scheduledParkingEmail,
   async fetch(request, env) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     try {
+      const calendarMatch = url.pathname.match(/^\/api\/calendar\/(reservation|series)\/([^/]+)(\/download)?$/);
+      if (request.method === "GET" && calendarMatch) {
+        return serveCalendar(env, calendarMatch[1], calendarMatch[2], Boolean(calendarMatch[3]));
+      }
       if (request.method === "GET" && url.pathname === "/api/preview/weekly") {
         return new Response(await weeklyPreview(), { headers: {
           "content-type": "text/html; charset=utf-8", "cache-control": "no-store",

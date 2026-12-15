@@ -1,4 +1,4 @@
-import { reservationCalendar } from "./calendar.js";
+import { calendarPath, reservationCalendar } from "./calendar.js";
 import { PARKING_SPOTS, periodLabel } from "./booking-rules.js";
 
 // Individual notices and weekly distribution have separate delivery gates.
@@ -86,6 +86,8 @@ export function buildReservationNotice(type, details) {
   const last = dates.length ? dateLabel(dates[dates.length - 1]) : "";
   const dateText = recurring ? dates.length + " dates, from " + first + " to " + last : first;
   const greeting = details.ownerName ? "Hello " + details.ownerName + "," : "";
+  const calendarId = details.seriesId || details.calendarEvents?.[0]?.id;
+  const calendarLink = calendarId ? APP + calendarPath(calendarId, Boolean(details.seriesId)) : "";
   const body = (greeting ? '<p style="margin:0 0 12px;">' + htmlEscape(greeting) + '</p>' : "") +
     '<p style="margin:0 0 12px;">Your parking reservation ' + (type === "confirmation" ? "is confirmed." : "has been canceled.") + '</p>' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:' + PALE +
@@ -93,11 +95,12 @@ export function buildReservationNotice(type, details) {
     '<div style="font-size:22px;font-weight:bold;">' + htmlEscape(spotLabel(details.spot)) + '</div>' +
     '<div style="font-size:16px;">' + htmlEscape(dateText) + '</div><div style="font-size:16px;">' +
     htmlEscape(period) + '</div></td></tr></table>' + parkingVisual(details.spot, type === "cancellation") +
-    (type === "confirmation" && details.calendarEvents?.length ? '<p style="font-size:14px;">Your calendar file is attached (.ics).</p>' : "");
+    (type === "confirmation" && calendarLink ? '<p style="font-size:14px;"><a href="' + htmlEscape(calendarLink) + '" style="color:' + NAVY + ';font-weight:bold;">Preview and add to my calendar</a></p>' : "");
   return {
     label, subject,
     text: (greeting ? greeting + "\n\n" : "") + "Your parking reservation is " + verb + ".\n" +
-      spotLabel(details.spot) + "\n" + dateText + "\n" + period + "\n" + LOCATION_KEY,
+      spotLabel(details.spot) + "\n" + dateText + "\n" + period + "\n" + LOCATION_KEY +
+      (type === "confirmation" && calendarLink ? "\nPreview and add to my calendar: " + calendarLink : ""),
     message: frame(label, body)
   };
 }
@@ -212,7 +215,7 @@ export async function sendReservationNotice(env, recipient, details) {
     report.text += "\nYour calendar file is attached (.ics).";
     report.attachments = [{
       content: btoa(Array.from(new TextEncoder().encode(reservationCalendar({ spot: details.spot, period: details.period, events: details.calendarEvents })), byte => String.fromCharCode(byte)).join("")),
-      filename: "league-parking.ics", type: "text/calendar; charset=utf-8", disposition: "attachment"
+      filename: "league-parking.ics", type: "text/calendar", disposition: "attachment"
     }];
   }
   const messageId = await submitDispatcher(env, recipient, report, "reservation");

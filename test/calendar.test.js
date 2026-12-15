@@ -25,6 +25,7 @@ test("confirmation attaches the same calendar; cancellation does not", async () 
     dates: ["2026-12-21"], calendarEvents: [{ id: "one", date: "2026-12-21" }] };
   await sendReservationNotice(env, "a@example.com", details);
   const attachment = messages[0].attachments[0];
+  assert.match(messages[0].html, /\/api\/calendar\/reservation\/one/);
   assert.equal(attachment.filename, "league-parking.ics");
   assert.match(Buffer.from(attachment.content, "base64").toString(), /DTSTART:20261221T180000Z/);
   await sendReservationNotice(env, "a@example.com", { ...details, type: "cancellation" });

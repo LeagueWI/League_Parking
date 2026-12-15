@@ -86,6 +86,8 @@ h2 { margin: 0; font-size: 21px; letter-spacing: -.025em; }
 .booking-actions { display: flex; flex: 0 0 auto; gap: 2px; }
 .cancel-button { flex: 0 0 auto; padding: 4px 6px; color: #6f7d82; background: transparent; border: 0; border-radius: 5px; font-size: 10px; text-decoration: underline; text-underline-offset: 2px; }
 .cancel-button:hover { color: var(--red); }
+.calendar-action { color: #19286b; font-size: 10px; padding: 4px 6px; text-decoration: underline; text-underline-offset: 2px; }
+#calendar-download a { display: inline-block; background: #19286b; color: white; font-weight: 700; padding: 10px 14px; border-radius: 7px; text-decoration: none; }
 .schedule-footnote { margin: 14px 0 0; color: #788990; font-size: 11px; line-height: 1.5; }
 .notice { margin: 0 0 18px; padding: 12px 15px; color: #24565a; background: #e7f5f1; border: 1px solid #c7e8dc; border-radius: 9px; font-size: 12px; line-height: 1.5; }
 .notice.is-error { color: #812e2e; background: #fbefed; border-color: #efd0ca; }
