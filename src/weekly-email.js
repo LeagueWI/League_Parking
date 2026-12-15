@@ -118,22 +118,34 @@ async function createReport(env, now = new Date()) {
   const capacity = SPOTS.length * days.length * 2;
   const available = capacity - lookup.size;
   const summary = available + " of " + capacity + " half-day slots available";
-  const body = days.map(day => {
-    const rows = SPOTS.map(spot => {
-      const slots = ["am", "pm"].map(period => {
-        const name = lookup.get(day.date + "/" + spot + "/" + period);
-        const status = name ? "Reserved · " + name : "Available";
-        return '<td style="padding:8px 6px;border-bottom:1px solid ' + LINE + ';font-size:14px;color:' +
-          (name ? INK : GREEN) + ';vertical-align:top;"><strong>' + (period === "am" ? "AM" : "PM") +
-          '</strong><br>' + htmlEscape(status) + '</td>';
-      }).join("");
-      return '<tr><th scope="row" style="padding:8px 6px;border-bottom:1px solid ' + LINE +
-        ';text-align:left;font-size:14px;color:' + NAVY + ';vertical-align:top;">' + spotLabel(spot) + '</th>' + slots + '</tr>';
-    }).join("");
-    return '<div style="margin:18px 0 6px;background:' + NAVY + ';color:#ffffff;padding:9px 10px;font-size:17px;font-weight:bold;">' +
-      htmlEscape(dateLabel(day.date)) + '</div><table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">' +
-      '<tbody>' + rows + '</tbody></table>';
+  // One row per space and one column per weekday. Each cell describes availability.
+  function availablePeriod(date, spot) {
+    const am = !lookup.has(date + "/" + spot + "/am");
+    const pm = !lookup.has(date + "/" + spot + "/pm");
+    return am && pm ? "Full" : am ? "AM" : pm ? "PM" : "Booked";
+  }
+  const cell = "border:1px solid " + LINE + ";padding:7px 2px;text-align:center;font-size:13px;line-height:1.25;";
+  const headings = days.map(day => {
+    const short = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "numeric", day: "numeric" })
+      .format(new Date(day.date + "T00:00:00Z"));
+    return '<th scope="col" style="' + cell + 'background:' + NAVY + ';color:#ffffff;">' +
+      day.day.slice(0, 3) + '<br><span style="font-weight:normal;">' + short + '</span></th>';
   }).join("");
+  const rows = SPOTS.map(spot => {
+    const cells = days.map(day => {
+      const status = availablePeriod(day.date, spot);
+      const background = status === "Booked" ? "#E2E8F0" : status === "Full" ? "#E4F2E7" : "#FFF2D0";
+      const color = status === "Booked" ? MUTED : status === "Full" ? GREEN : "#624100";
+      return '<td style="' + cell + 'background:' + background + ';color:' + color + ';font-weight:bold;">' +
+        status + '</td>';
+    }).join("");
+    return '<tr><th scope="row" style="' + cell + 'text-align:left;padding-left:5px;background:' + PALE +
+      ';color:' + NAVY + ';">' + htmlEscape(spotLabel(spot)) + '</th>' + cells + '</tr>';
+  }).join("");
+  const body = '<table aria-label="Parking availability by space and weekday" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;table-layout:fixed;margin-top:12px;">' +
+    '<thead><tr><th scope="col" style="' + cell + 'background:' + NAVY + ';color:#ffffff;">Space</th>' + headings +
+    '</tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<p style="font-size:13px;line-height:1.5;color:' + MUTED + ';margin:10px 0 0;"><strong>Available:</strong> Full = all day · AM = 8 AM to noon · PM = noon to 5 PM. <strong>Booked</strong> = unavailable.</p>';
   const text = days.map(day => dateLabel(day.date) + ": " + SPOTS.map(spot => spotLabel(spot) + " " +
     ["am", "pm"].map(period => (period === "am" ? "AM" : "PM") + ": " +
       (lookup.get(day.date + "/" + spot + "/" + period) || "Available")).join(", ")).join("; ")).join("\n");
@@ -143,8 +155,8 @@ async function createReport(env, now = new Date()) {
     text: summary + "\n\n" + text + "\n" + LOCATION_KEY + " AM: 8 AM–noon. PM: noon–5 PM.",
     message: frame("Weekly parking schedule", '<div style="font-size:20px;font-weight:bold;color:' + NAVY + ';">' +
       htmlEscape(summary) + '</div><div style="font-size:14px;color:' + MUTED + ';">' +
-      htmlEscape(dateLabel(start) + " to " + dateLabel(end)) + '<br>AM: 8 AM–noon · PM: noon–5 PM</div>' +
-      body + '<p style="font-size:14px;color:' + MUTED + ';">' + LOCATION_KEY + ' Availability may change.</p>')
+      htmlEscape(dateLabel(start) + " to " + dateLabel(end)) + '</div>' +
+      body + '<p style="font-size:13px;color:' + MUTED + ';margin:8px 0 0;">' + LOCATION_KEY + ' Availability may change.</p>')
   };
 }
 
